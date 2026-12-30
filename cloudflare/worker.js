@@ -1,5 +1,6 @@
 const SESSION_DAYS = 30;
-const ITERATIONS = 310000;
+// Cloudflare Workers Web Crypto rejects PBKDF2 counts above 100,000.
+const ITERATIONS = 100000;
 let schemaPromise = null;
 
 function json(value, status, origin) {
