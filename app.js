@@ -64,25 +64,51 @@ function render() {
   root.innerHTML = '';
   let total = 0;
   categories.forEach(function (category) {
-    const categoryTopics = Object.values(topics).filter(function (topic) { return topic.categoryId === category.id; });
-    total += categoryTopics.length;
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'main-section-card';
-    card.setAttribute('aria-label', category.title + ', ' + subsectionCountLabel((category.forums || []).length));
-    const summaryById = {
-      news: 'Новости проекта, правила и события.',
-      community: 'Вопросы, идеи и общение игроков.',
-      game: 'Жалобы, заявки и игровые обращения.',
-      organizations: 'Подразделы организаций Upacreek.',
-      offtopic: 'Медиа, творчество и свободное общение.'
-    };
-    card.innerHTML = '<span class="main-section-icon">' + escapeHtml(category.icon || '◉') + '</span><span class="main-section-arrow">↗</span><span class="eyebrow">' + escapeHtml(subsectionCountLabel((category.forums || []).length)) + '</span><strong>' + escapeHtml(category.title) + '</strong><span class="main-section-description">' + escapeHtml(summaryById[category.id] || 'Обсуждения и новости сообщества Upacreek RP.') + '</span><span class="main-section-foot"><span>' + categoryTopics.length + ' тем</span><b>Открыть раздел <i>→</i></b></span>';
-    card.onclick = function () { openSection(category.id); };
-    root.appendChild(card);
+    const group = document.createElement('section');
+    group.className = 'category-directory';
+    const heading = document.createElement('button');
+    heading.type = 'button';
+    heading.className = 'directory-heading';
+    heading.innerHTML = '<span class="directory-heading-icon">' + escapeHtml(category.icon || '◉') + '</span><span>' + escapeHtml(category.title) + '</span><small>' + escapeHtml(subsectionCountLabel((category.forums || []).length)) + '</small><span class="directory-heading-arrow">↗</span>';
+    heading.onclick = function () { openSection(category.id); };
+    group.appendChild(heading);
+    const rows = document.createElement('div');
+    rows.className = 'directory-rows';
+    (category.forums || []).forEach(function (forum) {
+      const entries = Object.entries(topics).filter(function (entry) { return entry[1].categoryId === category.id && entry[1].forum === forum[0]; }).sort(function (a, b) { return topicActivity(b[1]) - topicActivity(a[1]); });
+      const replies = entries.reduce(function (sum, entry) { return sum + Object.keys(entry[1].replies || {}).length; }, 0);
+      const latest = entries[0];
+      total += entries.length;
+      const latestReply = latest ? Object.values(latest[1].replies || {}).sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); })[0] : null;
+      const latestName = latestReply ? latestReply.authorName : latest ? latest[1].authorName : '';
+      const latestMarkup = latest
+        ? '<div class="directory-latest"><b>' + escapeHtml(latest[1].title || 'Обсуждение') + '</b><small>' + escapeHtml(latestName || 'Игрок') + ' · ' + new Date(topicActivity(latest[1])).toLocaleDateString('ru-RU') + '</small></div>'
+        : '<div class="directory-latest muted">Пока нет тем</div>';
+      const row = document.createElement('div');
+      row.className = 'directory-row';
+      row.innerHTML = '<span class="directory-forum-icon">' + escapeHtml(category.icon || '◉') + '</span><button class="directory-forum-name" type="button"><b>' + escapeHtml(forum[0]) + '</b><small>' + escapeHtml(forum[1] || 'Общение и новости сообщества Upacreek RP.') + '</small></button><span class="directory-numbers"><b>' + entries.length + '</b><small>тем</small></span><span class="directory-numbers"><b>' + replies + '</b><small>ответов</small></span>' + latestMarkup;
+      row.querySelector('.directory-forum-name').onclick = function () { openForumDialog(category.id, forum[0]); };
+      rows.appendChild(row);
+    });
+    group.appendChild(rows);
+    root.appendChild(group);
   });
   if ($('#statTopics')) $('#statTopics').textContent = total.toLocaleString('ru-RU');
   if ($('#statMembers')) $('#statMembers').textContent = user ? '1+' : '—';
+  if ($('#sideStatForums')) $('#sideStatForums').textContent = categories.reduce(function (sum, category) { return sum + (category.forums || []).length; }, 0).toLocaleString('ru-RU');
+  if ($('#sideStatTopics')) $('#sideStatTopics').textContent = total.toLocaleString('ru-RU');
+  if ($('#sideStatMembers')) $('#sideStatMembers').textContent = user ? '1+' : '—';
+  renderRecentTopics();
+}
+function renderRecentTopics() {
+  const root = $('#recentTopics');
+  if (!root) return;
+  const recent = Object.entries(topics).sort(function (a, b) { return topicActivity(b[1]) - topicActivity(a[1]); }).slice(0, 4);
+  root.innerHTML = recent.length ? recent.map(function (entry) {
+    const topic = entry[1];
+    return '<button class="recent-topic" type="button" data-recent-topic="' + escapeHtml(entry[0]) + '"><b>' + escapeHtml(topic.title || 'Обсуждение') + '</b><small>' + escapeHtml(topic.authorName || 'Игрок') + ' · ' + new Date(topicActivity(topic)).toLocaleDateString('ru-RU') + '</small></button>';
+  }).join('') : '<p class="empty-topics">Новые темы появятся здесь.</p>';
+  root.querySelectorAll('[data-recent-topic]').forEach(function (button) { button.onclick = function () { openTopic(button.dataset.recentTopic); }; });
 }
 function openSection(categoryId) {
   const category = categories.find(function (item) { return item.id === categoryId; });
@@ -109,9 +135,15 @@ function openForumDialog(categoryId, forumName) {
   $('#forumTitle').textContent = forumName;
   const list = $('#forumTopics');
   const rows = Object.entries(topics).filter(function (entry) { return entry[1].categoryId === categoryId && entry[1].forum === forumName; });
-  list.innerHTML = rows.length ? rows.map(function (entry) {
-    return '<button class="topic-card" data-open-topic="' + escapeHtml(entry[0]) + '"><b>' + escapeHtml(entry[1].title) + '</b><span>' + escapeHtml(entry[1].authorName || 'Игрок') + ' · ' + new Date(entry[1].createdAt || 0).toLocaleDateString('ru-RU') + '</span></button>';
-  }).join('') : '<p class="empty-topics">Пока нет тем. Создай первую!</p>';
+  const pinned = rows.filter(function (entry) { return entry[1].pinned === true; });
+  const normal = rows.filter(function (entry) { return entry[1].pinned !== true; });
+  const renderTopicRows = function (entries) { return entries.map(function (entry) {
+    const topic = entry[1];
+    const replyCount = Object.keys(topic.replies || {}).length;
+    const author = topic.authorName || 'Игрок';
+    return '<button class="topic-card" data-open-topic="' + escapeHtml(entry[0]) + '"><span class="thread-avatar">' + escapeHtml(author.trim().slice(0, 1).toUpperCase()) + '</span><span class="thread-copy"><b>' + escapeHtml(topic.title || 'Обсуждение') + '</b><small>' + escapeHtml(author) + ' · ' + new Date(topic.createdAt || 0).toLocaleDateString('ru-RU') + '</small></span><span class="thread-replies">' + replyCount + '<small>ответов</small></span>' + (topic.pinned === true ? '<span class="thread-pin">ЗАКРЕПЛЕНО</span>' : '') + '</button>';
+  }).join(''); };
+  list.innerHTML = rows.length ? (pinned.length ? '<div class="thread-group-label">ЗАКРЕПЛЁННЫЕ ТЕМЫ</div>' + renderTopicRows(pinned) : '') + '<div class="thread-group-label">ТЕМЫ ПОДРАЗДЕЛА</div>' + renderTopicRows(normal) : '<p class="empty-topics">Пока нет тем. Создай первую тему в этом подразделе.</p>';
   list.querySelectorAll('[data-open-topic]').forEach(function (button) { button.onclick = function () { openTopic(button.dataset.openTopic); }; });
   if ($('#sectionDialog').open) $('#sectionDialog').close();
   $('#forumDialog').showModal();
@@ -209,7 +241,10 @@ $('#newTopicBtn').onclick = openTopicDialog;
 const sideJoinButton = $('#sideJoin');
 if (sideJoinButton) sideJoinButton.onclick = login;
 $('#sectionClose').onclick = function () { $('#sectionDialog').close(); };
-$('#forumClose').onclick = function () { $('#forumDialog').close(); };
+$('#forumBack').onclick = function () {
+  $('#forumDialog').close();
+  if (currentForum) openSection(currentForum.categoryId);
+};
 $('#forumNewTopic').onclick = function () {
   $('#forumDialog').close();
   openTopicDialog();
