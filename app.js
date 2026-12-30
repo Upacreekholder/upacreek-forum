@@ -150,7 +150,7 @@ function openSubforumList(categoryId, forumName) {
   $('#createSubforumBtn').hidden = !settings.allowSubforums;
   if ($('#sectionDialog').open) $('#sectionDialog').close();
   if ($('#forumDialog').open) $('#forumDialog').close();
-  $('#subforumDialog').showModal();
+  if (!$('#subforumDialog').open) $('#subforumDialog').showModal();
 }
 function openForumDialog(categoryId, forumName, subforumId) {
   currentForum = { categoryId: categoryId, forum: forumName };
