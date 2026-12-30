@@ -4,11 +4,9 @@ import { getDatabase, bindAuth, ref, get, set, update, push, remove, onValue } f
 const INITIAL_ADMIN = 'gmeilkom2@gmail.com';
 const assignableRoles = ['Лидер FIB', 'FIB', 'Лидер EMC', 'EMC', 'Лидер CPD', 'CPD', 'Лидер CSD', 'CSD', 'Специальный Администратор', 'Администратор', 'Главный разработчик', 'Разработчик'];
 const defaults = [
-  { id: 'news', title: 'НОВОСТИ И ИНФОРМАЦИЯ', icon: '◉', forums: [['Обновления Upacreek', 'Новости проекта, патчноуты и планы команды.'], ['Правила проекта', 'Правила форума и игрового сообщества.'], ['События и конкурсы', 'Анонсы мероприятий и итоги конкурсов.']] },
-  { id: 'community', title: 'СООБЩЕСТВО', icon: '✳', forums: [['Общий раздел', 'Знакомься, общайся и делись впечатлениями.'], ['Предложения по улучшению', 'Идеи, которые помогут сделать проект лучше.'], ['Вопросы и помощь', 'Задай вопрос игрокам и команде проекта.'], ['Поиск команды', 'Найди друзей и компанию для игры.']] },
-  { id: 'game', title: 'ИГРОВЫЕ ОБРАЩЕНИЯ', icon: '⌁', forums: [['Жалобы на игроков', 'Сообщи о нарушении правил игроком.'], ['Жалобы на администрацию', 'Обращения по работе администрации проекта.'], ['Жалобы на лидеров', 'Обращения по работе лидеров организаций.'], ['Заявки и обращения', 'Игровые заявки и вопросы к команде.'], ['Обжалование наказания', 'Обсуди выданное игровое наказание.']] },
-  { id: 'organizations', title: 'ОРГАНИЗАЦИИ', icon: '⚑', forums: [['FIB', 'Новости, набор и обсуждения организации FIB.'], ['EMC', 'Новости, набор и обсуждения организации EMC.'], ['CPD', 'Новости, набор и обсуждения организации CPD.'], ['CSD', 'Новости, набор и обсуждения организации CSD.'], ['Заявки на лидерство', 'Обсуждение набора и заявок на лидерские посты.']] },
-  { id: 'offtopic', title: 'ОБЩЕНИЕ И ТВОРЧЕСТВО', icon: '✦', forums: [['Медиа и творчество', 'Скриншоты, видео, арты и истории игроков.'], ['Свободная тема', 'Общение на любые темы.']] }
+  { id: 'main', title: 'ГЛАВНЫЙ РАЗДЕЛ', icon: '◉', forums: [['Новости и информация', 'Новости Upacreek RP и важные объявления проекта.'], ['Технический раздел', 'Помощь по игре, аккаунтам и найденным проблемам.'], ['Правила проекта', 'Правила сообщества и игровые требования.'], ['Амнистии', 'Обращения по пересмотру блокировок и наказаний.'], ['Предложения по улучшению игры', 'Идеи игроков по развитию проекта.']] },
+  { id: 'servers', title: 'РАЗДЕЛ ИГРОВЫХ СЕРВЕРОВ', icon: '⌁', forums: [['Сервера Upacreek RP', 'Обсуждения и подразделы игровых серверов.'], ['Сервера Upacreek Mobile', 'Раздел для мобильных серверов проекта.']] },
+  { id: 'other', title: 'ПРОЧЕЕ', icon: '✦', forums: [['Игровое комьюнити', 'Общение игроков, творчество и совместные активности.']] }
 ];
 let db = null;
 let auth = null;
@@ -41,15 +39,12 @@ function sectionCountLabel(value) {
 }
 function mergeCategories(saved) {
   const stored = saved || {};
+  const currentLayout = stored.layoutVersion === 4;
   const merged = defaults.map(function (base) {
     const old = stored[base.id] || {};
-    const oldForums = Array.isArray(old.forums) ? old.forums : [];
-    const seen = new Set(oldForums.map(function (forum) { return forum[0]; }));
-    return Object.assign({}, base, old, { forums: oldForums.concat(base.forums.filter(function (forum) { return !seen.has(forum[0]); })) });
+    return currentLayout ? Object.assign({}, base, old, { forums: Array.isArray(old.forums) ? old.forums : base.forums }) : base;
   });
-  Object.entries(stored).forEach(function (entry) {
-    if (!defaults.some(function (base) { return base.id === entry[0]; })) merged.push(Object.assign({ id: entry[0] }, entry[1]));
-  });
+  if (currentLayout) Object.entries(stored).forEach(function (entry) { if (entry[0] !== 'layoutVersion' && !defaults.some(function (base) { return base.id === entry[0]; })) merged.push(Object.assign({ id: entry[0] }, entry[1])); });
   return merged;
 }
 function toast(message) {
@@ -562,7 +557,12 @@ function startCloudflare() {
               set(ref(db, 'stats/memberCount'), count).catch(function (error) { console.error('Cloudflare member count update:', error.code); });
             }, function (error) { console.error('Cloudflare profile count:', error.code); });
             const existing = await get(ref(db, 'categories'));
-            if (!existing.exists()) await set(ref(db, 'categories'), Object.fromEntries(defaults.map(function (category) { return [category.id, { title: category.title, icon: category.icon, forums: category.forums }]; })));
+            const storedCategories = existing.val() || {};
+            if (storedCategories.layoutVersion !== 4) {
+              const seeded = { layoutVersion: 4 };
+              defaults.forEach(function (category) { seeded[category.id] = { title: category.title, icon: category.icon, forums: category.forums, forumSettings: {} }; });
+              await set(ref(db, 'categories'), seeded);
+            }
           }
         } catch (error) { console.error('Cloudflare profile/admin check:', error.code); }
       } else { profileData = {}; assignedRole = ''; }
