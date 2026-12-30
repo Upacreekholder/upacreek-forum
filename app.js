@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
-import { getDatabase, ref, get, set, update, push, remove, onValue } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js';
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
+import { getDatabase, bindAuth, ref, get, set, update, push, remove, onValue } from './cloudflare-db.js';
 import { updateProfile } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
 import { firebaseConfig } from './firebase-config.js';
 
@@ -225,26 +225,6 @@ function openAuthDialog(mode) {
 }
 $('#authClose').onclick = function () { $('#authDialog').close(); };
 $('#authModeToggle').onclick = function () { openAuthDialog(authMode === 'login' ? 'register' : 'login'); };
-$('#googleLogin').onclick = async function () {
-  if (!auth) { toast('Сервис входа сейчас недоступен. Попробуйте обновить страницу.'); return; }
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
-  try {
-    await signInWithPopup(auth, provider);
-    $('#authDialog').close();
-  } catch (error) {
-    if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported'].includes(error.code)) {
-      try { await signInWithRedirect(auth, provider); return; } catch (redirectError) { error = redirectError; }
-    }
-    const messages = {
-      'auth/popup-closed-by-user': 'Окно входа закрыто. Нажмите кнопку и повторите вход.',
-      'auth/unauthorized-domain': 'Домен форума не разрешён в Firebase Authentication.',
-      'auth/operation-not-allowed': 'В Firebase выключен вход через Google.',
-      'auth/network-request-failed': 'Не удалось подключиться к Firebase. Проверьте интернет.'
-    };
-    $('#authNote').textContent = messages[error.code] || 'Не удалось войти через Google (' + (error.code || 'ошибка') + ').';
-  }
-};
 $('#authForm').onsubmit = async function (event) {
   event.preventDefault();
   if (!auth) { $('#authNote').textContent = 'Сервис входа пока недоступен. Обнови страницу и попробуй ещё раз.'; return; }
@@ -464,7 +444,7 @@ function startFirebase() {
     const app = initializeApp(firebaseConfig);
     auth = getAuth(app);
     db = getDatabase(app);
-    getRedirectResult(auth).catch(function (error) { toast('Не удалось завершить вход (' + (error.code || 'ошибка') + ').'); });
+    bindAuth(auth);
     onValue(ref(db, 'categories'), function (snapshot) {
       categories = mergeCategories(snapshot.exists() ? snapshot.val() : null);
       render();
