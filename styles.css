@@ -126,4 +126,104 @@
 .subforum-card:hover{background:#1d1f22;border-color:#78415c}
 @media(max-width:800px){.main-section-card{grid-template-columns:36px minmax(0,1fr) auto;min-height:96px;padding:15px 12px;column-gap:12px}.main-section-icon{width:34px;height:34px}.main-section-foot{gap:5px}.section-page{padding:25px 20px}.section-page h2{font-size:24px}.subforum-card{grid-template-columns:32px minmax(0,1fr) 18px;min-height:82px;padding:12px}.subforum-stat{display:none}}
 @media(max-width:520px){.main-section-card{min-height:93px}.main-section-description{font-size:9px}.main-section-foot>span{font-size:8px}.main-section-foot b{font-size:7px}.subforum-card{min-height:80px}}
+.category-list{display:flex;flex-direction:column;gap:16px;border:0}
+.category-directory{overflow:hidden;background:#181a1c;border:1px solid #2c2e31;border-radius:4px}
+.directory-heading{position:relative;display:flex;align-items:center;gap:11px;width:100%;min-height:48px;padding:12px 15px;border:0;border-bottom:1px solid #4a1f34;background:linear-gradient(112deg,#710936,#b50055 52%,#4d0b29);color:#fff;text-align:left;font:700 11px var(--font);cursor:pointer;overflow:hidden}
+.directory-heading:after{content:'';position:absolute;inset:0;background:linear-gradient(130deg,transparent 22%,#ffffff0b 22% 24%,transparent 24% 68%,#ffffff0b 68% 70%,transparent 70%);pointer-events:none}
+.directory-heading:hover{filter:brightness(1.12)}
+.directory-heading-icon{display:grid;place-items:center;width:25px;height:25px;border:1px solid #ffffff45;border-radius:3px;background:#160b11;color:#ff86b9;font-size:13px}
+.directory-heading small{margin-left:auto;color:#ffd1e4;font-size:7px;letter-spacing:1px}
+.directory-heading-arrow{font-size:14px;color:#ffd0e4}
+.directory-rows{padding:0 12px}
+.directory-row{display:grid;grid-template-columns:34px minmax(160px,1fr) 54px 70px minmax(100px,175px);gap:12px;align-items:center;min-height:70px;padding:10px 8px;border-bottom:1px solid #ffffff0b}
+.directory-row:last-child{border-bottom:0}
+.directory-forum-icon{display:grid;place-items:center;width:27px;height:27px;border:1px solid #3a3c3f;border-radius:4px;color:#a9aaad;font-size:13px}
+.directory-forum-name{display:flex;min-width:0;flex-direction:column;align-items:flex-start;gap:4px;padding:0;border:0;background:none;color:#eee;text-align:left;font-family:var(--font);cursor:pointer}
+.directory-forum-name>b{font-size:10px}
+.directory-forum-name>small{overflow:hidden;max-width:100%;color:#85878a;font-size:8px;text-overflow:ellipsis;white-space:nowrap}
+.directory-forum-name:hover>b{color:#ff72ad}
+.directory-numbers{text-align:center;color:#e3e3e4;font-size:10px}
+.directory-numbers>b{display:block;font-size:11px}
+.directory-numbers>small{display:block;margin-top:3px;color:#787a7d;font-size:7px}
+.directory-latest{display:flex;min-width:0;flex-direction:column;gap:4px;color:#dededf;font-size:8px}
+.directory-latest>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.directory-latest>small{overflow:hidden;color:#808286;font-size:7px;text-overflow:ellipsis;white-space:nowrap}
+.directory-latest.muted{color:#717376}
+.recent-card,.forum-stats-card{padding:19px 18px}
+.recent-card .eyebrow,.forum-stats-card .eyebrow{margin-bottom:14px}
+.recent-topic{display:flex;width:100%;flex-direction:column;gap:5px;padding:11px 0;border:0;border-bottom:1px solid #ffffff0c;background:none;color:#e8e8e9;text-align:left;font-family:var(--font);cursor:pointer}
+.recent-topic:last-child{border-bottom:0}
+.recent-topic>b{overflow:hidden;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.recent-topic>small{color:#85878a;font-size:8px}
+.recent-topic:hover>b{color:#ff72ad}
+.forum-stats-card>div:not(.eyebrow){display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #ffffff0a;color:#8f9194;font-size:9px}
+.forum-stats-card>div:last-child{border:0}
+.forum-stats-card b{color:#e6e6e7;font-size:10px}
+.forum-page{width:100%;height:100%;max-width:1240px;margin:0 auto;padding:38px max(calc((100vw - 1240px)/2),6.4%);overflow-y:auto;background:#111315;border:0;border-radius:0}
+.forum-page h2{margin:10px 0 22px;font-size:28px;letter-spacing:-.6px}
+.forum-page #forumTopics{display:flex;flex-direction:column;gap:0;margin-bottom:20px;border-top:1px solid #303236}
+.thread-group-label{padding:14px 12px 10px;color:#7e8083;font-size:8px;font-weight:700;letter-spacing:1.1px;border-bottom:2px solid #941045}
+.topic-card{display:grid;grid-template-columns:36px minmax(0,1fr) 60px auto;gap:12px;align-items:center;min-height:68px;margin:0;padding:10px 12px;border:0;border-bottom:1px solid #ffffff0c;border-radius:0;background:#181a1c;cursor:pointer}
+.topic-card:before{display:none}
+.topic-card:hover{background:#1d1f22;border-color:#3b2a34}
+.thread-avatar{display:grid;place-items:center;width:32px;height:32px;border:1px solid #6a2f4c;border-radius:50%;background:#e6007814;color:#ff83b8;font-size:12px;font-weight:700}
+.thread-copy{display:flex;min-width:0;flex-direction:column;gap:5px}
+.thread-copy>b{overflow:hidden;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.thread-copy>small{color:#85878a;font-size:8px}
+.thread-replies{color:#dfdfe0;font-size:10px;text-align:center}
+.thread-replies>small{display:block;margin-top:3px;color:#77797c;font-size:7px}
+.thread-pin{color:#ff79b2;font-size:7px;font-weight:700;letter-spacing:.7px}
+@media(max-width:900px){.directory-row{grid-template-columns:32px minmax(120px,1fr) 45px 58px}.directory-latest{display:none}}
+@media(max-width:800px){.forum-page{padding:27px 20px}.forum-page h2{font-size:23px}.forum-columns{grid-template-columns:1fr}.sidebar{display:flex}.recent-card{order:1}.forum-stats-card{order:2}.welcome{order:3}}
+@media(max-width:520px){.directory-heading{min-height:44px;padding:10px}.directory-row{grid-template-columns:28px minmax(0,1fr) 38px;gap:8px;min-height:64px;padding:9px 4px}.directory-row .directory-numbers:nth-child(4){display:none}.directory-forum-icon{width:24px;height:24px}.directory-forum-name>b{font-size:9px}.directory-forum-name>small{font-size:7px}.directory-latest{display:none}.forum-page{padding:22px 13px}.topic-card{grid-template-columns:30px minmax(0,1fr) 42px;gap:8px;padding:9px 5px}.thread-avatar{width:27px;height:27px}.thread-pin{grid-column:2}.forum-page h2{font-size:20px}}
+.category-list{display:flex;flex-direction:column;gap:16px;border:0}
+.category-directory{overflow:hidden;background:#181a1c;border:1px solid #2c2e31;border-radius:4px}
+.directory-heading{position:relative;display:flex;align-items:center;gap:11px;width:100%;min-height:48px;padding:12px 15px;border:0;border-bottom:1px solid #4a1f34;background:linear-gradient(112deg,#710936,#b50055 52%,#4d0b29);color:#fff;text-align:left;font:700 11px var(--font);cursor:pointer;overflow:hidden}
+.directory-heading:after{content:'';position:absolute;inset:0;background:linear-gradient(130deg,transparent 22%,#ffffff0b 22% 24%,transparent 24% 68%,#ffffff0b 68% 70%,transparent 70%);pointer-events:none}
+.directory-heading:hover{filter:brightness(1.12)}
+.directory-heading-icon{display:grid;place-items:center;width:25px;height:25px;border:1px solid #ffffff45;border-radius:3px;background:#160b11;color:#ff86b9;font-size:13px}
+.directory-heading small{margin-left:auto;color:#ffd1e4;font-size:7px;letter-spacing:1px}
+.directory-heading-arrow{font-size:14px;color:#ffd0e4}
+.directory-rows{padding:0 12px}
+.directory-row{display:grid;grid-template-columns:34px minmax(160px,1fr) 54px 70px minmax(100px,175px);gap:12px;align-items:center;min-height:70px;padding:10px 8px;border-bottom:1px solid #ffffff0b}
+.directory-row:last-child{border-bottom:0}
+.directory-forum-icon{display:grid;place-items:center;width:27px;height:27px;border:1px solid #3a3c3f;border-radius:4px;color:#a9aaad;font-size:13px}
+.directory-forum-name{display:flex;min-width:0;flex-direction:column;align-items:flex-start;gap:4px;padding:0;border:0;background:none;color:#eee;text-align:left;font-family:var(--font);cursor:pointer}
+.directory-forum-name>b{font-size:10px}
+.directory-forum-name>small{overflow:hidden;max-width:100%;color:#85878a;font-size:8px;text-overflow:ellipsis;white-space:nowrap}
+.directory-forum-name:hover>b{color:#ff72ad}
+.directory-numbers{text-align:center;color:#e3e3e4;font-size:10px}
+.directory-numbers>b{display:block;font-size:11px}
+.directory-numbers>small{display:block;margin-top:3px;color:#787a7d;font-size:7px}
+.directory-latest{display:flex;min-width:0;flex-direction:column;gap:4px;color:#dededf;font-size:8px}
+.directory-latest>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.directory-latest>small{overflow:hidden;color:#808286;font-size:7px;text-overflow:ellipsis;white-space:nowrap}
+.directory-latest.muted{color:#717376}
+.recent-card,.forum-stats-card{padding:19px 18px}
+.recent-card .eyebrow,.forum-stats-card .eyebrow{margin-bottom:14px}
+.recent-topic{display:flex;width:100%;flex-direction:column;gap:5px;padding:11px 0;border:0;border-bottom:1px solid #ffffff0c;background:none;color:#e8e8e9;text-align:left;font-family:var(--font);cursor:pointer}
+.recent-topic:last-child{border-bottom:0}
+.recent-topic>b{overflow:hidden;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.recent-topic>small{color:#85878a;font-size:8px}
+.recent-topic:hover>b{color:#ff72ad}
+.forum-stats-card>div:not(.eyebrow){display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #ffffff0a;color:#8f9194;font-size:9px}
+.forum-stats-card>div:last-child{border:0}
+.forum-stats-card b{color:#e6e6e7;font-size:10px}
+.forum-page{width:100%;height:100%;max-width:1240px;margin:0 auto;padding:38px max(calc((100vw - 1240px)/2),6.4%);overflow-y:auto;background:#111315;border:0;border-radius:0}
+.forum-page h2{margin:10px 0 22px;font-size:28px;letter-spacing:-.6px}
+.forum-page #forumTopics{display:flex;flex-direction:column;gap:0;margin-bottom:20px;border-top:1px solid #303236}
+.thread-group-label{padding:14px 12px 10px;color:#7e8083;font-size:8px;font-weight:700;letter-spacing:1.1px;border-bottom:2px solid #941045}
+.topic-card{display:grid;grid-template-columns:36px minmax(0,1fr) 60px auto;gap:12px;align-items:center;min-height:68px;margin:0;padding:10px 12px;border:0;border-bottom:1px solid #ffffff0c;border-radius:0;background:#181a1c;cursor:pointer}
+.topic-card:before{display:none}
+.topic-card:hover{background:#1d1f22;border-color:#3b2a34}
+.thread-avatar{display:grid;place-items:center;width:32px;height:32px;border:1px solid #6a2f4c;border-radius:50%;background:#e6007814;color:#ff83b8;font-size:12px;font-weight:700}
+.thread-copy{display:flex;min-width:0;flex-direction:column;gap:5px}
+.thread-copy>b{overflow:hidden;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.thread-copy>small{color:#85878a;font-size:8px}
+.thread-replies{color:#dfdfe0;font-size:10px;text-align:center}
+.thread-replies>small{display:block;margin-top:3px;color:#77797c;font-size:7px}
+.thread-pin{color:#ff79b2;font-size:7px;font-weight:700;letter-spacing:.7px}
+@media(max-width:900px){.directory-row{grid-template-columns:32px minmax(120px,1fr) 45px 58px}.directory-latest{display:none}}
+@media(max-width:800px){.forum-page{padding:27px 20px}.forum-page h2{font-size:23px}.forum-columns{grid-template-columns:1fr}.sidebar{display:flex}.recent-card{order:1}.forum-stats-card{order:2}.welcome{order:3}}
+@media(max-width:520px){.directory-heading{min-height:44px;padding:10px}.directory-row{grid-template-columns:28px minmax(0,1fr) 38px;gap:8px;min-height:64px;padding:9px 4px}.directory-row .directory-numbers:nth-of-type(4){display:none}.directory-forum-icon{width:24px;height:24px}.directory-forum-name>b{font-size:9px}.directory-forum-name>small{font-size:7px}.directory-latest{display:none}.forum-page{padding:22px 13px}.topic-card{grid-template-columns:30px minmax(0,1fr) 42px;gap:8px;padding:9px 5px}.thread-avatar{width:27px;height:27px}.thread-pin{grid-column:2}.forum-page h2{font-size:20px}}
 
