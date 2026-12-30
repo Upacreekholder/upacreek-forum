@@ -6,11 +6,6 @@ const DEFAULT_FORUMS = {
   servers: ['Сервера Upacreek RP', 'Сервера Upacreek Online'],
   other: ['Игровое комьюнити']
 };
-const SERVER_NAMES = ['Phoenix', 'Tucson', 'Scottdale', 'Chandler', 'Brainburg', 'Saint Rose', 'Mesa', 'Red-Rock', 'Yuma', 'Surprise', 'Prescott', 'Glendale', 'Kingman', 'Winslow', 'Payson', 'Gilbert', 'Show Low', 'Casa-Grande', 'Page', 'Sun-City', 'Queen-Creek', 'Sedona', 'Holiday', 'Wednesday', 'Yava', 'Faraway', 'Bumble Bee', 'Christmas', 'Mirage', 'Love', 'Drake', 'Space', 'Home'];
-const BUILTIN_SUBFORUMS = Object.fromEntries(SERVER_NAMES.map(function (name, index) {
-  const id = 'server-' + String(index + 1).padStart(2, '0') + '-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  return [id, { categoryId: 'servers', forum: 'Сервера Upacreek RP' }];
-}));
 let schemaPromise = null;
 
 function json(value, status, origin) {
@@ -121,7 +116,7 @@ async function authorizeWrite(path, op, value, user, db, env) {
     if (!policy.exists || policy.settings.allowTopics === false) return false;
     if (policy.settings.allowSubforums === false) return !value.subforumId;
     if (!value.subforumId) return false;
-    const subforum = await readTree(db, 'subforums/' + value.subforumId) || BUILTIN_SUBFORUMS[value.subforumId];
+    const subforum = await readTree(db, 'subforums/' + value.subforumId);
     return !!subforum && subforum.categoryId === value.categoryId && subforum.forum === value.forum;
   }
   if (/^topics\/[^/]+\/replies$/.test(path) && op === 'push' && value && value.authorUid === user.sub) return true;
