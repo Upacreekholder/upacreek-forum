@@ -32,6 +32,12 @@ const escapeHtml = function (value) {
 function topicActivity(topic) {
   return Object.values(topic.replies || {}).reduce(function (latest, reply) { return Math.max(latest, reply.createdAt || 0); }, topic.updatedAt || topic.createdAt || 0);
 }
+function subsectionCountLabel(value) {
+  const lastTwo = value % 100;
+  const last = value % 10;
+  const noun = last === 1 && lastTwo !== 11 ? 'подраздел' : last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14) ? 'подраздела' : 'подразделов';
+  return String(value) + ' ' + noun.toUpperCase();
+}
 function mergeCategories(saved) {
   const stored = saved || {};
   const merged = defaults.map(function (base) {
@@ -68,7 +74,7 @@ function render() {
     const title = document.createElement('span');
     title.textContent = category.title;
     const count = document.createElement('small');
-    count.textContent = String((category.forums || []).length) + ' ПОДРАЗДЕЛОВ';
+    count.textContent = subsectionCountLabel((category.forums || []).length);
     const chevron = document.createElement('span');
     chevron.className = 'category-chevron';
     chevron.textContent = '⌄';
