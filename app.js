@@ -27,6 +27,9 @@ const escapeHtml = function (value) {
   const chars = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) { return chars[ch]; });
 };
+function topicActivity(topic) {
+  return Object.values(topic.replies || {}).reduce(function (latest, reply) { return Math.max(latest, reply.createdAt || 0); }, topic.updatedAt || topic.createdAt || 0);
+}
 function toast(message) {
   const box = $('#toast');
   if (!box) return;
@@ -50,18 +53,25 @@ function render() {
     heading.appendChild(count);
     section.appendChild(heading);
     (category.forums || []).forEach(function (forum) {
-      const matching = Object.values(topics).filter(function (topic) { return topic.categoryId === category.id && topic.forum === forum[0]; });
+      const matchingEntries = Object.entries(topics).filter(function (entry) { return entry[1].categoryId === category.id && entry[1].forum === forum[0]; }).sort(function (a, b) { return topicActivity(b[1]) - topicActivity(a[1]); });
+      const matching = matchingEntries.map(function (entry) { return entry[1]; });
       total += matching.length;
       const row = document.createElement('div');
       row.className = 'forum-row';
       let previews = '';
-      matching.slice(0, 2).forEach(function (topic) {
-        const topicId = Object.keys(topics).find(function (id) { return topics[id] === topic; });
+      matchingEntries.slice(0, 2).forEach(function (entry) {
+        const topic = entry[1];
+        const topicId = entry[0];
         previews += '<button class="topic-preview" data-topic-id="' + escapeHtml(topicId || '') + '">↳ <b>' + escapeHtml(topic.title) + '</b> · ' + escapeHtml(topic.authorName || 'Игрок') + '</button>';
       });
+      const latest = matchingEntries[0];
+      const replyCount = matching.reduce(function (sum, topic) { return sum + Object.keys(topic.replies || {}).length; }, 0);
+      const latestReply = latest ? Object.values(latest[1].replies || {}).sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); })[0] : null;
+      const latestAuthor = latestReply ? latestReply.authorName || 'Игрок' : latest ? latest[1].authorName || 'Игрок' : '';
+      const latestMarkup = latest ? '<div class="forum-last"><span>ПОСЛЕДНЯЯ ТЕМА</span><b>' + escapeHtml(latest[1].title || 'Обсуждение') + '</b><small>' + escapeHtml(latestAuthor) + ' · ' + new Date(topicActivity(latest[1])).toLocaleDateString('ru-RU') + '</small></div>' : '<div class="forum-last forum-empty-last"><span>ПОСЛЕДНЯЯ ТЕМА</span><small>Пока нет обсуждений</small></div>';
       row.innerHTML = '<div class="forum-icon">' + escapeHtml(category.icon || '◉') + '</div>' +
         '<button class="forum-main forum-open" data-category-id="' + escapeHtml(category.id) + '" data-forum-name="' + escapeHtml(forum[0]) + '"><h3>' + escapeHtml(forum[0]) + '</h3><p>' + escapeHtml(forum[1] || 'Общение и новости сообщества Upacreek RP.') + '</p>' + previews + '</button>' +
-        '<div class="forum-count"><b>' + matching.length + '</b>тем<br>0 ответов</div>';
+        latestMarkup + '<div class="forum-count"><b>' + matching.length + '</b>тем<br>' + replyCount + ' ответов</div>';
       row.querySelector('.forum-open').onclick = function () { openForumDialog(category.id, forum[0]); };
       row.querySelectorAll('[data-topic-id]').forEach(function (button) {
         button.onclick = function (event) { event.stopPropagation(); openTopic(button.dataset.topicId); };
@@ -190,7 +200,7 @@ $('#replyForm').onsubmit = async function (event) {
   const body = $('#replyBody').value.trim();
   if (!body) return;
   try {
-    await push(ref(db, 'topics/' + currentTopicId + '/replies'), { body: body, authorName: user.displayName || user.email, authorUid: user.uid, createdAt: Date.now() });
+    await push(ref(db, 'topics/' + currentTopicId + '/replies'), { body: body, authorName: profileData.displayName || user.displayName || user.email, authorUid: user.uid, createdAt: Date.now() });
     $('#replyBody').value = '';
     toast('Ответ опубликован.');
   } catch (error) { toast('Не удалось отправить ответ (' + (error.code || 'ошибка') + ').'); }
@@ -200,7 +210,7 @@ $('#topicForm').onsubmit = async function (event) {
   event.preventDefault();
   if (!db || !user) { toast('Войдите через Google, чтобы опубликовать тему.'); return; }
   const parts = $('#topicCategory').value.split('|');
-  const topic = { categoryId: parts[0], forum: parts.slice(1).join('|'), title: $('#topicTitle').value.trim(), body: $('#topicBody').value.trim(), authorName: user.displayName || user.email, authorUid: user.uid, createdAt: Date.now() };
+  const topic = { categoryId: parts[0], forum: parts.slice(1).join('|'), title: $('#topicTitle').value.trim(), body: $('#topicBody').value.trim(), authorName: profileData.displayName || user.displayName || user.email, authorUid: user.uid, createdAt: Date.now() };
   try {
     await push(ref(db, 'topics'), topic);
     event.target.reset();
