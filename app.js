@@ -16,8 +16,10 @@ let user = null;
 let isAdmin = false;
 let categories = defaults.slice();
 let topics = {};
+let subforums = {};
 let currentCategoryId = null;
 let currentForum = null;
+let currentSubforumId = null;
 let currentTopicId = null;
 let profileData = {};
 let assignedRole = '';
@@ -68,7 +70,7 @@ function render() {
     const heading = document.createElement('button');
     heading.type = 'button';
     heading.className = 'directory-heading';
-    heading.innerHTML = '<span class="directory-heading-icon">' + escapeHtml(category.icon || '◉') + '</span><span>' + escapeHtml(category.title) + '</span><small>' + escapeHtml(subsectionCountLabel((category.forums || []).length)) + '</small><span class="directory-heading-arrow">↗</span>';
+    heading.innerHTML = '<span class="directory-heading-icon">' + escapeHtml(category.icon || '◉') + '</span><span>' + escapeHtml(category.title) + '</span><small>' + escapeHtml((category.forums || []).length + ' РАЗДЕЛА') + '</small><span class="directory-heading-arrow">↗</span>';
     heading.onclick = function () { openSection(category.id); };
     group.appendChild(heading);
     const rows = document.createElement('div');
@@ -86,7 +88,7 @@ function render() {
       const row = document.createElement('div');
       row.className = 'directory-row';
       row.innerHTML = '<span class="directory-forum-icon">' + escapeHtml(category.icon || '◉') + '</span><button class="directory-forum-name" type="button"><b>' + escapeHtml(forum[0]) + '</b><small>' + escapeHtml(forum[1] || 'Общение и новости сообщества Upacreek RP.') + '</small></button><span class="directory-numbers"><b>' + entries.length + '</b><small>тем</small></span><span class="directory-numbers"><b>' + replies + '</b><small>ответов</small></span>' + latestMarkup;
-      row.querySelector('.directory-forum-name').onclick = function () { openForumDialog(category.id, forum[0]); };
+      row.querySelector('.directory-forum-name').onclick = function () { openSubforumList(category.id, forum[0]); };
       rows.appendChild(row);
     });
     group.appendChild(rows);
@@ -118,23 +120,47 @@ function openSection(categoryId) {
   $('#sectionTitle').textContent = category.title;
   const list = $('#sectionForums');
   list.innerHTML = (category.forums || []).map(function (forum) {
-    const entries = Object.entries(topics).filter(function (entry) { return entry[1].categoryId === categoryId && entry[1].forum === forum[0]; }).sort(function (a, b) { return topicActivity(b[1]) - topicActivity(a[1]); });
-    const latest = entries[0];
-    const activity = latest ? '<span class="subforum-latest">Последняя тема: <b>' + escapeHtml(latest[1].title || 'Обсуждение') + '</b></span>' : '<span class="subforum-latest">Тем пока нет</span>';
-    return '<button class="subforum-card" type="button" data-subforum="' + escapeHtml(forum[0]) + '"><span class="subforum-icon">' + escapeHtml(category.icon || '◉') + '</span><span class="subforum-copy"><b>' + escapeHtml(forum[0]) + '</b><small>' + escapeHtml(forum[1] || 'Обсуждения сообщества Upacreek RP.') + '</small>' + activity + '</span><span class="subforum-stat">' + entries.length + '<small>тем</small></span><span class="subforum-arrow">→</span></button>';
-  }).join('') || '<p class="empty-topics">Подразделов пока нет.</p>';
-  list.querySelectorAll('[data-subforum]').forEach(function (button) {
-    button.onclick = function () { openForumDialog(categoryId, button.dataset.subforum); };
+    return '<button class="subforum-card" type="button" data-section-forum="' + escapeHtml(forum[0]) + '"><span class="subforum-icon">' + escapeHtml(category.icon || '◉') + '</span><span class="subforum-copy"><b>' + escapeHtml(forum[0]) + '</b><small>' + escapeHtml(forum[1] || 'Раздел сообщества Upacreek RP.') + '</small></span><span class="subforum-arrow">→</span></button>';
+  }).join('') || '<p class="empty-topics">Разделов пока нет.</p>';
+  list.querySelectorAll('[data-section-forum]').forEach(function (button) {
+    button.onclick = function () { openSubforumList(categoryId, button.dataset.sectionForum); };
   });
   $('#sectionDialog').showModal();
 }
-function openForumDialog(categoryId, forumName) {
+function sectionSettings(categoryId, forumName) {
+  const category = categories.find(function (item) { return item.id === categoryId; });
+  const settings = category && category.forumSettings && category.forumSettings[forumName] || {};
+  return { allowSubforums: settings.allowSubforums !== false, allowTopics: settings.allowTopics !== false };
+}
+function openSubforumList(categoryId, forumName) {
   currentForum = { categoryId: categoryId, forum: forumName };
   const category = categories.find(function (item) { return item.id === categoryId; });
+  const settings = sectionSettings(categoryId, forumName);
+  if (!settings.allowSubforums) { openForumDialog(categoryId, forumName, null); return; }
+  $('#subforumEyebrow').textContent = (category ? category.title : 'UPACREEK') + ' / ' + forumName;
+  $('#subforumTitle').textContent = forumName;
+  $('#subforumDescription').textContent = settings.allowSubforums ? 'Подразделы, созданные игроками. Открой подраздел, чтобы посмотреть темы.' : 'Темы этого раздела доступны напрямую.';
+  const rows = Object.entries(subforums).filter(function (entry) { return entry[1].categoryId === categoryId && entry[1].forum === forumName; });
+  const list = $('#subforumList');
+  list.innerHTML = rows.length ? rows.map(function (entry) {
+    const topicCount = Object.values(topics).filter(function (topic) { return topic.subforumId === entry[0]; }).length;
+    return '<button type="button" class="subforum-row" data-open-subforum="' + escapeHtml(entry[0]) + '"><span class="subforum-icon">' + escapeHtml(category && category.icon || '◉') + '</span><span class="subforum-copy"><b>' + escapeHtml(entry[1].title || 'Подраздел') + '</b><small>' + escapeHtml(entry[1].description || 'Подраздел сообщества') + '</small></span><span class="subforum-stat">' + topicCount + '<small>тем</small></span><span class="subforum-arrow">→</span></button>';
+  }).join('') : '<p class="empty-topics">Подразделов пока нет.</p>';
+  list.querySelectorAll('[data-open-subforum]').forEach(function (button) { button.onclick = function () { openForumDialog(categoryId, forumName, button.dataset.openSubforum); }; });
+  $('#createSubforumBtn').hidden = !settings.allowSubforums;
+  if ($('#sectionDialog').open) $('#sectionDialog').close();
+  if ($('#forumDialog').open) $('#forumDialog').close();
+  $('#subforumDialog').showModal();
+}
+function openForumDialog(categoryId, forumName, subforumId) {
+  currentForum = { categoryId: categoryId, forum: forumName };
+  currentSubforumId = subforumId || null;
+  const category = categories.find(function (item) { return item.id === categoryId; });
   $('#forumEyebrow').textContent = category ? category.title : 'РАЗДЕЛ ФОРУМА';
-  $('#forumTitle').textContent = forumName;
+  const subforum = currentSubforumId && subforums[currentSubforumId];
+  $('#forumTitle').textContent = subforum ? subforum.title : forumName;
   const list = $('#forumTopics');
-  const rows = Object.entries(topics).filter(function (entry) { return entry[1].categoryId === categoryId && entry[1].forum === forumName; });
+  const rows = Object.entries(topics).filter(function (entry) { return currentSubforumId ? entry[1].subforumId === currentSubforumId : entry[1].categoryId === categoryId && entry[1].forum === forumName && !entry[1].subforumId; });
   const pinned = rows.filter(function (entry) { return entry[1].pinned === true; });
   const normal = rows.filter(function (entry) { return entry[1].pinned !== true; });
   const renderTopicRows = function (entries) { return entries.map(function (entry) {
@@ -143,9 +169,9 @@ function openForumDialog(categoryId, forumName) {
     const author = topic.authorName || 'Игрок';
     return '<button class="topic-card" data-open-topic="' + escapeHtml(entry[0]) + '"><span class="thread-avatar">' + escapeHtml(author.trim().slice(0, 1).toUpperCase()) + '</span><span class="thread-copy"><b>' + escapeHtml(topic.title || 'Обсуждение') + '</b><small>' + escapeHtml(author) + ' · ' + new Date(topic.createdAt || 0).toLocaleDateString('ru-RU') + '</small></span><span class="thread-replies">' + replyCount + '<small>ответов</small></span>' + (topic.pinned === true ? '<span class="thread-pin">ЗАКРЕПЛЕНО</span>' : '') + '</button>';
   }).join(''); };
-  list.innerHTML = rows.length ? (pinned.length ? '<div class="thread-group-label">ЗАКРЕПЛЁННЫЕ ТЕМЫ</div>' + renderTopicRows(pinned) : '') + '<div class="thread-group-label">ТЕМЫ ПОДРАЗДЕЛА</div>' + renderTopicRows(normal) : '<p class="empty-topics">Пока нет тем. Создай первую тему в этом подразделе.</p>';
+  list.innerHTML = rows.length ? (pinned.length ? '<div class="thread-group-label">ЗАКРЕПЛЁННЫЕ ТЕМЫ</div>' + renderTopicRows(pinned) : '') + '<div class="thread-group-label">ТЕМЫ</div>' + renderTopicRows(normal) : '<p class="empty-topics">Пока нет тем. Создай первую тему.</p>';
   list.querySelectorAll('[data-open-topic]').forEach(function (button) { button.onclick = function () { openTopic(button.dataset.openTopic); }; });
-  if ($('#sectionDialog').open) $('#sectionDialog').close();
+  if ($('#subforumDialog').open) $('#subforumDialog').close();
   $('#forumDialog').showModal();
 }
 function openTopic(topicId) {
@@ -278,20 +304,65 @@ function openTopicDialog() {
       select.appendChild(option);
     });
   });
+  const fillSubforums = function () {
+    const parts = select.value.split('|');
+    const target = $('#topicSubforum');
+    const settings = sectionSettings(parts[0], parts.slice(1).join('|'));
+    const matches = Object.entries(subforums).filter(function (entry) { return entry[1].categoryId === parts[0] && entry[1].forum === parts.slice(1).join('|'); });
+    if (settings.allowSubforums) {
+      target.innerHTML = matches.map(function (entry) { return '<option value="' + escapeHtml(entry[0]) + '">' + escapeHtml(entry[1].title || 'Подраздел') + '</option>'; }).join('');
+      target.hidden = false;
+      target.required = true;
+    } else {
+      target.innerHTML = '<option value="">Темы раздела</option>';
+      target.hidden = true;
+      target.required = false;
+    }
+    target.disabled = (!matches.length && settings.allowSubforums) || !settings.allowTopics;
+    $('#topicForm button[type="submit"]').disabled = (!matches.length && settings.allowSubforums) || !settings.allowTopics;
+    if (!settings.allowTopics) $('#topicBody').placeholder = 'Создание тем в этом разделе отключено.';
+    else $('#topicBody').placeholder = 'Расскажи подробнее...';
+  };
+  select.onchange = fillSubforums;
+  if (currentForum) select.value = currentForum.categoryId + '|' + currentForum.forum;
+  fillSubforums();
   $('#topicDialog').showModal();
 }
 $('#newTopicBtn').onclick = openTopicDialog;
 const sideJoinButton = $('#sideJoin');
 if (sideJoinButton) sideJoinButton.onclick = login;
 $('#sectionClose').onclick = function () { $('#sectionDialog').close(); };
+$('#subforumBack').onclick = function () { $('#subforumDialog').close(); if (currentForum) openSection(currentForum.categoryId); };
+$('#createSubforumBtn').onclick = function () {
+  if (!user) { login(); return; }
+  if (!currentForum || !sectionSettings(currentForum.categoryId, currentForum.forum).allowSubforums) { toast('Создание подразделов здесь отключено.'); return; }
+  $('#subforumName').value = '';
+  $('#subforumDescriptionInput').value = '';
+  $('#subforumCreateDialog').showModal();
+};
+$('#subforumCreateClose').onclick = function () { $('#subforumCreateDialog').close(); };
+$('#subforumCreateForm').onsubmit = async function (event) {
+  event.preventDefault();
+  if (!db || !user || !currentForum) { toast('Войди, чтобы создать подраздел.'); return; }
+  if (!sectionSettings(currentForum.categoryId, currentForum.forum).allowSubforums) { toast('Создание подразделов здесь отключено.'); return; }
+  const record = { categoryId: currentForum.categoryId, forum: currentForum.forum, title: $('#subforumName').value.trim(), description: $('#subforumDescriptionInput').value.trim(), authorUid: user.uid, authorName: profileData.displayName || user.displayName || user.email, createdAt: Date.now() };
+  try {
+    const result = await push(ref(db, 'subforums'), record);
+    subforums[result.key] = record;
+    $('#subforumCreateDialog').close();
+    openSubforumList(currentForum.categoryId, currentForum.forum);
+    toast('Подраздел создан.');
+  } catch (error) { toast('Не удалось создать подраздел (' + (error.code || 'ошибка') + ').'); }
+};
 $('#forumBack').onclick = function () {
   $('#forumDialog').close();
-  if (currentForum) openSection(currentForum.categoryId);
+  if (currentForum) openSubforumList(currentForum.categoryId, currentForum.forum);
 };
 $('#forumNewTopic').onclick = function () {
   $('#forumDialog').close();
   openTopicDialog();
-  if (currentForum) $('#topicCategory').value = currentForum.categoryId + '|' + currentForum.forum;
+  if (currentForum) { $('#topicCategory').value = currentForum.categoryId + '|' + currentForum.forum; $('#topicCategory').dispatchEvent(new Event('change')); }
+  if (currentSubforumId) $('#topicSubforum').value = currentSubforumId;
 };
 $('#readTopicClose').onclick = function () { $('#readTopicDialog').close(); };
 $('#replyForm').onsubmit = async function (event) {
@@ -310,7 +381,11 @@ $('#topicForm').onsubmit = async function (event) {
   event.preventDefault();
   if (!db || !user) { toast('Войди, чтобы опубликовать тему.'); return; }
   const parts = $('#topicCategory').value.split('|');
-  const topic = { categoryId: parts[0], forum: parts.slice(1).join('|'), title: $('#topicTitle').value.trim(), body: $('#topicBody').value.trim(), authorName: profileData.displayName || user.displayName || user.email, authorUid: user.uid, createdAt: Date.now() };
+  const subforumId = $('#topicSubforum').value;
+  const settings = sectionSettings(parts[0], parts.slice(1).join('|'));
+  const targetSubforum = subforums[subforumId];
+  if (!settings.allowTopics || (settings.allowSubforums && !targetSubforum)) { toast('Выбери доступный подраздел для темы.'); return; }
+  const topic = { categoryId: parts[0], forum: parts.slice(1).join('|'), subforumId: targetSubforum ? subforumId : '', subforumTitle: targetSubforum ? targetSubforum.title : '', title: $('#topicTitle').value.trim(), body: $('#topicBody').value.trim(), authorName: profileData.displayName || user.displayName || user.email, authorUid: user.uid, createdAt: Date.now() };
   try {
     await push(ref(db, 'topics'), topic);
     event.target.reset();
@@ -399,6 +474,27 @@ function showAdminTab(tab) {
     }).catch(function (error) { panel.textContent = 'Не удалось загрузить роли (' + (error.code || 'ошибка доступа') + ').'; });
     return;
   }
+  if (tab === 'permissions') {
+    panel.innerHTML = '<p>Настройки создания подразделов и тем для каждого раздела.</p>' + categories.map(function (category) {
+      return '<section class="admin-permission-group"><h3>' + escapeHtml(category.title) + '</h3>' + (category.forums || []).map(function (forum) {
+        const settings = sectionSettings(category.id, forum[0]);
+        return '<div class="admin-item admin-permission-row"><span>' + escapeHtml(forum[0]) + '</span><label><input type="checkbox" data-section-setting="subforums" data-cat="' + escapeHtml(category.id) + '" data-forum="' + escapeHtml(forum[0]) + '" ' + (settings.allowSubforums ? 'checked' : '') + '> Игроки создают подразделы</label><label><input type="checkbox" data-section-setting="topics" data-cat="' + escapeHtml(category.id) + '" data-forum="' + escapeHtml(forum[0]) + '" ' + (settings.allowTopics ? 'checked' : '') + '> Игроки создают темы</label></div>';
+      }).join('') + '</section>';
+    }).join('');
+    panel.querySelectorAll('[data-section-setting]').forEach(function (input) {
+      input.onchange = async function () {
+        const category = categories.find(function (item) { return item.id === input.dataset.cat; });
+        if (!category) return;
+        const settings = Object.assign({ allowSubforums: true, allowTopics: true }, category.forumSettings && category.forumSettings[input.dataset.forum] || {});
+        if (input.dataset.sectionSetting === 'subforums') settings.allowSubforums = input.checked;
+        else settings.allowTopics = input.checked;
+        const nextSettings = Object.assign({}, category.forumSettings || {}, { [input.dataset.forum]: settings });
+        try { await update(ref(db, 'categories/' + category.id), { forumSettings: nextSettings }); category.forumSettings = nextSettings; toast('Настройка раздела сохранена.'); }
+        catch (error) { input.checked = !input.checked; toast('Не удалось сохранить настройку (' + (error.code || 'ошибка') + ').'); }
+      };
+    });
+    return;
+  }
   let categoryRows = '';
   categories.forEach(function (category) {
     categoryRows += '<div class="admin-item"><span>' + escapeHtml(category.title) + '</span><button data-delcat="' + escapeHtml(category.id) + '">Удалить</button></div>';
@@ -439,6 +535,7 @@ function startCloudflare() {
       render();
     }, function (error) { toast('Не удалось загрузить разделы (' + (error.code || 'ошибка') + ').'); });
     onValue(ref(db, 'topics'), function (snapshot) { topics = snapshot.val() || {}; render(); }, function (error) { toast('Не удалось загрузить темы (' + (error.code || 'ошибка') + ').'); });
+    onValue(ref(db, 'subforums'), function (snapshot) { subforums = snapshot.val() || {}; render(); if ($('#subforumDialog').open && currentForum) openSubforumList(currentForum.categoryId, currentForum.forum); }, function (error) { toast('Не удалось загрузить подразделы (' + (error.code || 'ошибка') + ').'); });
     onValue(ref(db, 'stats/memberCount'), function (snapshot) { memberCount = snapshot.exists() ? Number(snapshot.val()) : null; render(); }, function (error) { console.error('Cloudflare member count:', error.code); });
     onAuthStateChanged(auth, async function (nextUser) {
       user = nextUser;
