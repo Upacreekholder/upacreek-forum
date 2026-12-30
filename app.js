@@ -8,11 +8,6 @@ const defaults = [
   { id: 'servers', title: 'РАЗДЕЛ ИГРОВЫХ СЕРВЕРОВ', icon: '⌁', forums: [['Сервера Upacreek RP', 'Выбери сервер, чтобы открыть его форум и темы.'], ['Сервера Upacreek Online', 'Обсуждения и новости серверов Upacreek Online.']] },
   { id: 'other', title: 'ПРОЧЕЕ', icon: '✦', forums: [['Игровое комьюнити', 'Общение игроков, творчество и совместные активности.']] }
 ];
-const serverNames = ['Phoenix', 'Tucson', 'Scottdale', 'Chandler', 'Brainburg', 'Saint Rose', 'Mesa', 'Red-Rock', 'Yuma', 'Surprise', 'Prescott', 'Glendale', 'Kingman', 'Winslow', 'Payson', 'Gilbert', 'Show Low', 'Casa-Grande', 'Page', 'Sun-City', 'Queen-Creek', 'Sedona', 'Holiday', 'Wednesday', 'Yava', 'Faraway', 'Bumble Bee', 'Christmas', 'Mirage', 'Love', 'Drake', 'Space', 'Home'];
-const builtInSubforums = Object.fromEntries(serverNames.map(function (name, index) {
-  const id = 'server-' + String(index + 1).padStart(2, '0') + '-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  return [id, { categoryId: 'servers', forum: 'Сервера Upacreek RP', title: 'Сервер №' + (index + 1) + ' [' + name + ']', description: 'Форум сервера Upacreek RP', builtIn: true }];
-}));
 let db = null;
 let auth = null;
 let user = null;
@@ -543,7 +538,7 @@ function startCloudflare() {
       render();
     }, function (error) { toast('Не удалось загрузить разделы (' + (error.code || 'ошибка') + ').'); });
     onValue(ref(db, 'topics'), function (snapshot) { topics = snapshot.val() || {}; render(); }, function (error) { toast('Не удалось загрузить темы (' + (error.code || 'ошибка') + ').'); });
-    onValue(ref(db, 'subforums'), function (snapshot) { subforums = Object.assign({}, builtInSubforums, snapshot.val() || {}); render(); if ($('#subforumDialog').open && currentForum) openSubforumList(currentForum.categoryId, currentForum.forum); }, function (error) { toast('Не удалось загрузить подразделы (' + (error.code || 'ошибка') + ').'); });
+    onValue(ref(db, 'subforums'), function (snapshot) { subforums = snapshot.val() || {}; render(); if ($('#subforumDialog').open && currentForum) openSubforumList(currentForum.categoryId, currentForum.forum); }, function (error) { toast('Не удалось загрузить подразделы (' + (error.code || 'ошибка') + ').'); });
     onValue(ref(db, 'stats/memberCount'), function (snapshot) { memberCount = snapshot.exists() ? Number(snapshot.val()) : null; render(); }, function (error) { console.error('Cloudflare member count:', error.code); });
     onAuthStateChanged(auth, async function (nextUser) {
       user = nextUser;
