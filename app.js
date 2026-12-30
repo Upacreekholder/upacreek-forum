@@ -1,9 +1,11 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
-import { getDatabase, ref, get, set, push, remove, onValue } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js';
+import { getDatabase, ref, get, set, update, push, remove, onValue } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js';
+import { updateProfile } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
 import { firebaseConfig } from './firebase-config.js';
 
 const INITIAL_ADMIN = 'gmeilkom2@gmail.com';
+const assignableRoles = ['Лидер FIB', 'FIB', 'Лидер EMC', 'EMC', 'Лидер CPD', 'CPD', 'Лидер CSD', 'CSD', 'Специальный Администратор', 'Администратор', 'Главный разработчик', 'Разработчик'];
 const defaults = [
   { id: 'news', title: 'НОВОСТИ ПРОЕКТА', icon: '◉', forums: [['Обновления Upacreek', 'Главные новости, патчноуты и планы проекта.'], ['События и конкурсы', 'Анонсы мероприятий и итоги конкурсов.']] },
   { id: 'community', title: 'СООБЩЕСТВО', icon: '✳', forums: [['Общий раздел', 'Знакомься, общайся и делись впечатлениями.'], ['Предложения по улучшению', 'Идеи, которые помогут сделать проект лучше.'], ['Вопросы и помощь', 'Ответы на частые вопросы сообщества.']] },
@@ -18,6 +20,8 @@ let categories = defaults.slice();
 let topics = {};
 let currentForum = null;
 let currentTopicId = null;
+let profileData = {};
+let assignedRole = '';
 const $ = function (selector) { return document.querySelector(selector); };
 const escapeHtml = function (value) {
   const chars = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -110,11 +114,34 @@ function updateAccount() {
     $('#adminEntry').hidden = true;
     return;
   }
-  area.innerHTML = '<button class="login" id="logoutBtn">' + escapeHtml(user.displayName || user.email) + '　↗</button>';
-  $('#logoutBtn').onclick = function () { signOut(auth); };
+  area.innerHTML = '<button class="login" id="profileBtn">' + escapeHtml(profileData.displayName || user.displayName || user.email) + '　↗</button>';
+  $('#profileBtn').onclick = openProfile;
   $('#adminEntry').hidden = !isAdmin;
   $('#statMembers').textContent = '1+';
 }
+function openProfile() {
+  if (!user) { login(); return; }
+  $('#profileName').value = profileData.displayName || user.displayName || '';
+  $('#profileBio').value = profileData.bio || '';
+  $('#profileRole').textContent = 'Роль: ' + (assignedRole || 'Игрок');
+  $('#profileDialog').showModal();
+}
+$('#profileClose').onclick = function () { $('#profileDialog').close(); };
+$('#profileForm').onsubmit = async function (event) {
+  event.preventDefault();
+  if (!user || !db) { toast('Войди через Google, чтобы сохранить профиль.'); return; }
+  const displayName = $('#profileName').value.trim();
+  const bio = $('#profileBio').value.trim();
+  try {
+    await updateProfile(user, { displayName: displayName });
+    await update(ref(db, 'profiles/' + user.uid), { email: user.email || '', displayName: displayName, bio: bio, lastSeenAt: Date.now() });
+    profileData = Object.assign({}, profileData, { email: user.email || '', displayName: displayName, bio: bio });
+    updateAccount();
+    $('#profileDialog').close();
+    toast('Профиль сохранён.');
+  } catch (error) { toast('Не удалось сохранить профиль (' + (error.code || 'ошибка') + ').'); }
+};
+$('#logoutBtn').onclick = function () { signOut(auth); };
 async function login() {
   if (!auth) { toast('Сервис входа сейчас недоступен. Попробуйте обновить страницу.'); return; }
   const provider = new GoogleAuthProvider();
@@ -229,6 +256,39 @@ function showAdminTab(tab) {
     }).catch(function (error) { panel.textContent = 'Не удалось загрузить администраторов (' + (error.code || 'ошибка доступа') + ').'; });
     return;
   }
+  if (tab === 'roles') {
+    panel.textContent = 'Загружаю роли…';
+    Promise.all([get(ref(db, 'profiles')), get(ref(db, 'rolesByUid'))]).then(function (results) {
+      const profileMap = results[0].val() || {};
+      const roleMap = results[1].val() || {};
+      const users = Object.entries(profileMap);
+      const options = users.map(function (entry) {
+        const name = entry[1].displayName || entry[1].email || entry[0];
+        return '<option value="' + escapeHtml(entry[0]) + '">' + escapeHtml(name) + '</option>';
+      }).join('');
+      const roleOptions = assignableRoles.map(function (role) { return '<option value="' + escapeHtml(role) + '">' + escapeHtml(role) + '</option>'; }).join('');
+      const roleRows = Object.entries(roleMap).map(function (entry) {
+        const account = profileMap[entry[0]] || {};
+        return '<div class="admin-item"><span>' + escapeHtml(account.displayName || account.email || entry[0]) + '<small>' + escapeHtml(account.email || '') + '</small></span><b>' + escapeHtml(entry[1]) + '</b><button data-removerole="' + escapeHtml(entry[0]) + '">Снять роль</button></div>';
+      }).join('');
+      panel.innerHTML = '<p>Роли назначаются аккаунтам, которые уже входили на форум через Google.</p>' +
+        (users.length ? '<div class="admin-actions"><select id="roleUser">' + options + '</select><select id="roleChoice">' + roleOptions + '</select><button class="create-topic" id="grantRole">Выдать роль</button></div>' : '<p>Сначала попроси пользователя войти на форум.</p>') +
+        (roleRows || '<p>Назначенных ролей пока нет.</p>');
+      if ($('#grantRole')) $('#grantRole').onclick = async function () {
+        const uid = $('#roleUser').value;
+        const role = $('#roleChoice').value;
+        try { await set(ref(db, 'rolesByUid/' + uid), role); toast('Роль «' + role + '» выдана.'); showAdminTab('roles'); }
+        catch (error) { toast('Не удалось выдать роль (' + (error.code || 'ошибка') + ').'); }
+      };
+      panel.querySelectorAll('[data-removerole]').forEach(function (button) {
+        button.onclick = async function () {
+          try { await remove(ref(db, 'rolesByUid/' + button.dataset.removerole)); toast('Роль снята.'); showAdminTab('roles'); }
+          catch (error) { toast('Не удалось снять роль (' + (error.code || 'ошибка') + ').'); }
+        };
+      });
+    }).catch(function (error) { panel.textContent = 'Не удалось загрузить роли (' + (error.code || 'ошибка доступа') + ').'; });
+    return;
+  }
   let categoryRows = '';
   categories.forEach(function (category) {
     categoryRows += '<div class="admin-item"><span>' + escapeHtml(category.title) + '</span><button data-delcat="' + escapeHtml(category.id) + '">Удалить</button></div>';
@@ -276,13 +336,21 @@ function startFirebase() {
       isAdmin = !!user && (user.email || '').toLowerCase() === INITIAL_ADMIN;
       if (user) {
         try {
-          await set(ref(db, 'profiles/' + user.uid), { email: user.email || '', displayName: user.displayName || '', lastSeenAt: Date.now() });
+          const savedProfile = await get(ref(db, 'profiles/' + user.uid));
+          profileData = savedProfile.val() || {};
+          await update(ref(db, 'profiles/' + user.uid), { email: user.email || '', displayName: profileData.displayName || user.displayName || '', lastSeenAt: Date.now() });
+          if (profileData.displayName) user.displayName = profileData.displayName;
           if (!isAdmin) isAdmin = (await get(ref(db, 'adminsByUid/' + user.uid))).val() === true;
+          const roleSnapshot = await get(ref(db, 'rolesByUid/' + user.uid));
+          assignedRole = roleSnapshot.val() || '';
           if (isAdmin) {
             const existing = await get(ref(db, 'categories'));
             if (!existing.exists()) await set(ref(db, 'categories'), Object.fromEntries(defaults.map(function (category) { return [category.id, { title: category.title, icon: category.icon, forums: category.forums }]; })));
           }
         } catch (error) { console.error('Firebase profile/admin check:', error.code); }
+      } else { profileData = {}; assignedRole = ''; }
+      if (user) {
+        onValue(ref(db, 'rolesByUid/' + user.uid), function (snapshot) { assignedRole = snapshot.val() || ''; if ($('#profileDialog').open) $('#profileRole').textContent = 'Роль: ' + (assignedRole || 'Игрок'); }, function (error) { console.error('Firebase role check:', error.code); });
       }
       updateAccount();
       render();
