@@ -1,5 +1,5 @@
 const SESSION_DAYS = 30;
-const ITERATIONS = 310000;
+const ITERATIONS = 100000;
 let schemaPromise = null;
 
 function json(value, status, origin) {
