@@ -1,5 +1,4 @@
 const SESSION_DAYS = 30;
-// Cloudflare Workers Web Crypto rejects PBKDF2 counts above 100,000.
 const ITERATIONS = 100000;
 let schemaPromise = null;
 
@@ -83,7 +82,7 @@ async function isAdmin(db, user, env) {
 }
 function selfPath(path, root, uid) { return path === root + '/' + uid || path.startsWith(root + '/' + uid + '/'); }
 async function authorizeRead(path, user, db, env) {
-  if (path === 'categories' || path.startsWith('categories/') || path === 'topics' || path.startsWith('topics/') || path === 'stats/memberCount') return true;
+  if (path === 'categories' || path.startsWith('categories/') || path === 'topics' || path.startsWith('topics/') || path === 'subforums' || path.startsWith('subforums/') || path === 'stats/memberCount') return true;
   if (!user) return false;
   if (selfPath(path, 'profiles', user.sub) || selfPath(path, 'rolesByUid', user.sub) || selfPath(path, 'adminsByUid', user.sub)) return true;
   return isAdmin(db, user, env);
@@ -92,7 +91,26 @@ async function authorizeWrite(path, op, value, user, db, env) {
   if (!user) return false;
   if (await isAdmin(db, user, env)) return true;
   if (selfPath(path, 'profiles', user.sub) && path.split('/').length === 2) return true;
-  if (path === 'topics' && op === 'push' && value && value.authorUid === user.sub) return true;
+  if (path === 'subforums' && op === 'push' && value && value.authorUid === user.sub) {
+    const title = String(value.title || '').trim();
+    const description = String(value.description || '').trim();
+    const categories = await readTree(db, 'categories') || {};
+    const category = categories[value.categoryId];
+    const forumExists = category && Array.isArray(category.forums) && category.forums.some(function (forum) { return Array.isArray(forum) && forum[0] === value.forum; });
+    const settings = category && category.forumSettings && category.forumSettings[value.forum] || {};
+    return title.length >= 2 && title.length <= 70 && description.length <= 260 && forumExists && settings.allowSubforums !== false;
+  }
+  if (path === 'topics' && op === 'push' && value && value.authorUid === user.sub) {
+    const categories = await readTree(db, 'categories') || {};
+    const category = categories[value.categoryId];
+    const forumExists = category && Array.isArray(category.forums) && category.forums.some(function (forum) { return Array.isArray(forum) && forum[0] === value.forum; });
+    const settings = category && category.forumSettings && category.forumSettings[value.forum] || {};
+    if (!forumExists || settings.allowTopics === false) return false;
+    if (settings.allowSubforums === false) return !value.subforumId;
+    if (!value.subforumId) return false;
+    const subforum = await readTree(db, 'subforums/' + value.subforumId);
+    return !!subforum && subforum.categoryId === value.categoryId && subforum.forum === value.forum;
+  }
   if (/^topics\/[^/]+\/replies$/.test(path) && op === 'push' && value && value.authorUid === user.sub) return true;
   return false;
 }
