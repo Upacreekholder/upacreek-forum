@@ -65,4 +65,13 @@
 .topic-card span{font-size:9px}
 .forum-dialog>.primary{min-width:180px}
 @media(max-width:500px){.forum-enter-label{margin-top:8px;font-size:7px}.forum-previews .topic-preview{font-size:8px}}
+.category-title{width:100%;text-align:left;border:0;border-bottom:1px solid #ffffff0a;color:#e8e8e8;font:700 10px var(--font);cursor:pointer}
+.category-title:hover{background:#242629;color:#fff}
+.category-title small{margin-left:auto}
+.category-chevron{display:grid;place-items:center;width:22px;height:22px;margin-left:10px;border:1px solid #ffffff12;border-radius:50%;color:#e9e9e9;font-size:14px;line-height:1;transition:transform .2s ease,color .2s ease}
+.category.open .category-chevron{transform:rotate(180deg);color:var(--pink2)}
+.category-body{display:none}
+.category.open .category-body{display:block}
+.category-title:focus-visible,.forum-open:focus-visible,.topic-preview:focus-visible{outline:2px solid var(--pink2);outline-offset:2px}
+@media(max-width:500px){.category-title{font-size:9px;letter-spacing:1px}.category-title small{font-size:7px}.category-chevron{width:20px;height:20px}}
 
