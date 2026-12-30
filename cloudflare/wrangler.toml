@@ -1,0 +1,13 @@
+name = "upacreek-db"
+main = "worker.js"
+compatibility_date = "2026-12-30"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://forum.upacreek.space"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "upacreek-db"
+database_id = "7da5f4a3-d83a-4ea2-a2c9-b1108d4ab8c4"
+
