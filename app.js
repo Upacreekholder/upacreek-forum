@@ -33,10 +33,10 @@ const escapeHtml = function (value) {
 function topicActivity(topic) {
   return Object.values(topic.replies || {}).reduce(function (latest, reply) { return Math.max(latest, reply.createdAt || 0); }, topic.updatedAt || topic.createdAt || 0);
 }
-function subsectionCountLabel(value) {
+function sectionCountLabel(value) {
   const lastTwo = value % 100;
   const last = value % 10;
-  const noun = last === 1 && lastTwo !== 11 ? 'подраздел' : last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14) ? 'подраздела' : 'подразделов';
+  const noun = last === 1 && lastTwo !== 11 ? 'раздел' : last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14) ? 'раздела' : 'разделов';
   return String(value) + ' ' + noun.toUpperCase();
 }
 function mergeCategories(saved) {
@@ -70,7 +70,7 @@ function render() {
     const heading = document.createElement('button');
     heading.type = 'button';
     heading.className = 'directory-heading';
-    heading.innerHTML = '<span class="directory-heading-icon">' + escapeHtml(category.icon || '◉') + '</span><span>' + escapeHtml(category.title) + '</span><small>' + escapeHtml((category.forums || []).length + ' РАЗДЕЛА') + '</small><span class="directory-heading-arrow">↗</span>';
+    heading.innerHTML = '<span class="directory-heading-icon">' + escapeHtml(category.icon || '◉') + '</span><span>' + escapeHtml(category.title) + '</span><small>' + escapeHtml(sectionCountLabel((category.forums || []).length)) + '</small><span class="directory-heading-arrow">↗</span>';
     heading.onclick = function () { openSection(category.id); };
     group.appendChild(heading);
     const rows = document.createElement('div');
