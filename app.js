@@ -24,7 +24,7 @@ let currentForum = null;
 let currentTopicId = null;
 let profileData = {};
 let assignedRole = '';
-let memberProfiles = {};
+let memberCount = null;
 const $ = function (selector) { return document.querySelector(selector); };
 const escapeHtml = function (value) {
   const chars = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -95,37 +95,12 @@ function render() {
     root.appendChild(group);
   });
   if ($('#statTopics')) $('#statTopics').textContent = total.toLocaleString('ru-RU');
-  const memberCount = Object.keys(memberProfiles).length;
-  if ($('#statMembers')) $('#statMembers').textContent = memberCount.toLocaleString('ru-RU');
+  const memberLabel = memberCount == null ? '—' : memberCount.toLocaleString('ru-RU');
+  if ($('#statMembers')) $('#statMembers').textContent = memberLabel;
   if ($('#sideStatForums')) $('#sideStatForums').textContent = categories.reduce(function (sum, category) { return sum + (category.forums || []).length; }, 0).toLocaleString('ru-RU');
   if ($('#sideStatTopics')) $('#sideStatTopics').textContent = total.toLocaleString('ru-RU');
-  if ($('#sideStatMembers')) $('#sideStatMembers').textContent = memberCount.toLocaleString('ru-RU');
-  renderParticipants();
+  if ($('#sideStatMembers')) $('#sideStatMembers').textContent = memberLabel;
   renderRecentTopics();
-}
-function renderParticipants() {
-  const participants = Object.entries(memberProfiles).sort(function (a, b) {
-    return String(a[1].displayName || '').localeCompare(String(b[1].displayName || ''), 'ru');
-  });
-  const count = participants.length;
-  if ($('#participantsCount')) $('#participantsCount').textContent = count.toLocaleString('ru-RU');
-  if ($('#statMembers')) $('#statMembers').textContent = count.toLocaleString('ru-RU');
-  if ($('#sideStatMembers')) $('#sideStatMembers').textContent = count.toLocaleString('ru-RU');
-  const row = function (entry) {
-    const uid = entry[0];
-    const publicEntry = entry[1] || {};
-    const profile = publicEntry.profile || {};
-    const name = profile.displayName || 'Игрок';
-    const role = publicEntry.role || 'Игрок';
-    const avatar = profile.photoURL
-      ? '<img src="' + escapeHtml(profile.photoURL) + '" alt="" referrerpolicy="no-referrer">'
-      : '<span>' + escapeHtml(name.trim().charAt(0).toUpperCase() || 'И') + '</span>';
-    return '<article class="participant-row"><div class="participant-avatar">' + avatar + '</div><div class="participant-copy"><b>' + escapeHtml(name) + '</b><small>' + escapeHtml(role) + '</small></div></article>';
-  };
-  const preview = $('#participantPreview');
-  if (preview) preview.innerHTML = count ? participants.slice(0, 5).map(row).join('') : '<p class="empty-topics">Участники появятся здесь после регистрации.</p>';
-  const list = $('#participantList');
-  if (list) list.innerHTML = count ? participants.map(row).join('') : '<p class="empty-topics">Пока никто не зарегистрировался.</p>';
 }
 function renderRecentTopics() {
   const root = $('#recentTopics');
@@ -224,15 +199,12 @@ $('#profileForm').onsubmit = async function (event) {
     await updateProfile(user, { displayName: displayName });
     await update(ref(db, 'profiles/' + user.uid), { email: user.email || '', displayName: displayName, bio: bio, lastSeenAt: Date.now() });
     profileData = Object.assign({}, profileData, { email: user.email || '', displayName: displayName, bio: bio });
-    await update(ref(db, 'publicProfiles/' + user.uid + '/profile'), { displayName: displayName, photoURL: user.photoURL || '' });
     updateAccount();
     $('#profileDialog').close();
     toast('Профиль сохранён.');
   } catch (error) { toast('Не удалось сохранить профиль (' + (error.code || 'ошибка') + ').'); }
 };
 $('#logoutBtn').onclick = function () { signOut(auth); };
-$('#showParticipants').onclick = function () { renderParticipants(); $('#participantsDialog').showModal(); };
-$('#participantsClose').onclick = function () { $('#participantsDialog').close(); };
 async function login() {
   if (!auth) { toast('Сервис входа сейчас недоступен. Попробуйте обновить страницу.'); return; }
   const provider = new GoogleAuthProvider();
@@ -373,12 +345,12 @@ function showAdminTab(tab) {
       if ($('#grantRole')) $('#grantRole').onclick = async function () {
         const uid = $('#roleUser').value;
         const role = $('#roleChoice').value;
-        try { await Promise.all([set(ref(db, 'rolesByUid/' + uid), role), set(ref(db, 'publicProfiles/' + uid + '/role'), role)]); toast('Роль «' + role + '» выдана.'); showAdminTab('roles'); }
+        try { await set(ref(db, 'rolesByUid/' + uid), role); toast('Роль «' + role + '» выдана.'); showAdminTab('roles'); }
         catch (error) { toast('Не удалось выдать роль (' + (error.code || 'ошибка') + ').'); }
       };
       panel.querySelectorAll('[data-removerole]').forEach(function (button) {
         button.onclick = async function () {
-          try { await Promise.all([remove(ref(db, 'rolesByUid/' + button.dataset.removerole)), remove(ref(db, 'publicProfiles/' + button.dataset.removerole + '/role'))]); toast('Роль снята.'); showAdminTab('roles'); }
+          try { await remove(ref(db, 'rolesByUid/' + button.dataset.removerole)); toast('Роль снята.'); showAdminTab('roles'); }
           catch (error) { toast('Не удалось снять роль (' + (error.code || 'ошибка') + ').'); }
         };
       });
@@ -427,7 +399,7 @@ function startFirebase() {
       render();
     }, function (error) { toast('Не удалось загрузить разделы (' + (error.code || 'ошибка') + ').'); });
     onValue(ref(db, 'topics'), function (snapshot) { topics = snapshot.val() || {}; render(); }, function (error) { toast('Не удалось загрузить темы (' + (error.code || 'ошибка') + ').'); });
-    onValue(ref(db, 'publicProfiles'), function (snapshot) { memberProfiles = snapshot.val() || {}; render(); }, function (error) { console.error('Firebase public profiles:', error.code); });
+    onValue(ref(db, 'stats/memberCount'), function (snapshot) { memberCount = snapshot.exists() ? Number(snapshot.val()) : null; render(); }, function (error) { console.error('Firebase member count:', error.code); });
     onAuthStateChanged(auth, async function (nextUser) {
       user = nextUser;
       isAdmin = !!user && (user.email || '').toLowerCase() === INITIAL_ADMIN;
@@ -437,27 +409,14 @@ function startFirebase() {
           profileData = savedProfile.val() || {};
           await update(ref(db, 'profiles/' + user.uid), { email: user.email || '', displayName: profileData.displayName || user.displayName || '', lastSeenAt: Date.now() });
           if (profileData.displayName) user.displayName = profileData.displayName;
-          await update(ref(db, 'publicProfiles/' + user.uid + '/profile'), { displayName: profileData.displayName || user.displayName || 'Игрок', photoURL: user.photoURL || '' });
           if (!isAdmin) isAdmin = (await get(ref(db, 'adminsByUid/' + user.uid))).val() === true;
           const roleSnapshot = await get(ref(db, 'rolesByUid/' + user.uid));
           assignedRole = roleSnapshot.val() || '';
           if (isAdmin) {
-            const [allProfiles, existingPublicProfiles, allRoles] = await Promise.all([get(ref(db, 'profiles')), get(ref(db, 'publicProfiles')), get(ref(db, 'rolesByUid'))]);
-            const legacyProfiles = allProfiles.val() || {};
-            const publicProfiles = existingPublicProfiles.val() || {};
-            const roles = allRoles.val() || {};
-            const missingProfiles = {};
-            Object.entries(legacyProfiles).forEach(function (entry) {
-              const profile = entry[1] || {};
-              const existingPublic = publicProfiles[entry[0]] || {};
-              if (!existingPublic.profile || (roles[entry[0]] || '') !== (existingPublic.role || '')) {
-                missingProfiles[entry[0]] = {
-                  profile: existingPublic.profile || { displayName: profile.displayName || 'Игрок', photoURL: profile.photoURL || '' },
-                  role: roles[entry[0]] || ''
-                };
-              }
-            });
-            if (Object.keys(missingProfiles).length) await update(ref(db, 'publicProfiles'), missingProfiles);
+            onValue(ref(db, 'profiles'), function (snapshot) {
+              const count = Object.keys(snapshot.val() || {}).length;
+              set(ref(db, 'stats/memberCount'), count).catch(function (error) { console.error('Firebase member count update:', error.code); });
+            }, function (error) { console.error('Firebase profile count:', error.code); });
             const existing = await get(ref(db, 'categories'));
             if (!existing.exists()) await set(ref(db, 'categories'), Object.fromEntries(defaults.map(function (category) { return [category.id, { title: category.title, icon: category.icon, forums: category.forums }]; })));
           }
