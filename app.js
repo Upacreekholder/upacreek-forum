@@ -4,10 +4,15 @@ import { getDatabase, bindAuth, ref, get, set, update, push, remove, onValue } f
 const INITIAL_ADMIN = 'gmeilkom2@gmail.com';
 const assignableRoles = ['Лидер FIB', 'FIB', 'Лидер EMC', 'EMC', 'Лидер CPD', 'CPD', 'Лидер CSD', 'CSD', 'Специальный Администратор', 'Администратор', 'Главный разработчик', 'Разработчик'];
 const defaults = [
-  { id: 'main', title: 'ГЛАВНЫЙ РАЗДЕЛ', icon: '◉', forums: [['Новости и информация', 'Новости Upacreek RP и важные объявления проекта.'], ['Технический раздел', 'Помощь по игре, аккаунтам и найденным проблемам.'], ['Правила проекта', 'Правила сообщества и игровые требования.'], ['Амнистии', 'Обращения по пересмотру блокировок и наказаний.'], ['Предложения по улучшению игры', 'Идеи игроков по развитию проекта.']] },
-  { id: 'servers', title: 'РАЗДЕЛ ИГРОВЫХ СЕРВЕРОВ', icon: '⌁', forums: [['Сервера Upacreek RP', 'Обсуждения и подразделы игровых серверов.'], ['Сервера Upacreek Mobile', 'Раздел для мобильных серверов проекта.']] },
+  { id: 'main', title: 'ГЛАВНЫЙ РАЗДЕЛ', icon: '◉', forums: [['Новости и информация', 'Новости Upacreek RP и важные объявления проекта.'], ['Технический раздел', 'Помощь по игре, аккаунтам и найденным проблемам.'], ['Правила проекта', 'Правила сообщества и игровые требования.'], ['Амнистии', 'Обращения по пересмотру блокировок и наказаний.'], ['Предложения по улучшению игры (мода)', 'Идеи игроков по развитию проекта.']] },
+  { id: 'servers', title: 'РАЗДЕЛ ИГРОВЫХ СЕРВЕРОВ', icon: '⌁', forums: [['Сервера Upacreek RP', 'Выбери сервер, чтобы открыть его форум и темы.'], ['Сервера Upacreek Online', 'Обсуждения и новости серверов Upacreek Online.']] },
   { id: 'other', title: 'ПРОЧЕЕ', icon: '✦', forums: [['Игровое комьюнити', 'Общение игроков, творчество и совместные активности.']] }
 ];
+const serverNames = ['Phoenix', 'Tucson', 'Scottdale', 'Chandler', 'Brainburg', 'Saint Rose', 'Mesa', 'Red-Rock', 'Yuma', 'Surprise', 'Prescott', 'Glendale', 'Kingman', 'Winslow', 'Payson', 'Gilbert', 'Show Low', 'Casa-Grande', 'Page', 'Sun-City', 'Queen-Creek', 'Sedona', 'Holiday', 'Wednesday', 'Yava', 'Faraway', 'Bumble Bee', 'Christmas', 'Mirage', 'Love', 'Drake', 'Space', 'Home'];
+const builtInSubforums = Object.fromEntries(serverNames.map(function (name, index) {
+  const id = 'server-' + String(index + 1).padStart(2, '0') + '-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return [id, { categoryId: 'servers', forum: 'Сервера Upacreek RP', title: 'Сервер №' + (index + 1) + ' [' + name + ']', description: 'Форум сервера Upacreek RP', builtIn: true }];
+}));
 let db = null;
 let auth = null;
 let user = null;
@@ -39,7 +44,7 @@ function sectionCountLabel(value) {
 }
 function mergeCategories(saved) {
   const stored = saved || {};
-  const currentLayout = stored.layoutVersion === 4;
+  const currentLayout = stored.layoutVersion === 5;
   const merged = defaults.map(function (base) {
     const old = stored[base.id] || {};
     return currentLayout ? Object.assign({}, base, old, { forums: Array.isArray(old.forums) ? old.forums : base.forums }) : base;
@@ -538,7 +543,7 @@ function startCloudflare() {
       render();
     }, function (error) { toast('Не удалось загрузить разделы (' + (error.code || 'ошибка') + ').'); });
     onValue(ref(db, 'topics'), function (snapshot) { topics = snapshot.val() || {}; render(); }, function (error) { toast('Не удалось загрузить темы (' + (error.code || 'ошибка') + ').'); });
-    onValue(ref(db, 'subforums'), function (snapshot) { subforums = snapshot.val() || {}; render(); if ($('#subforumDialog').open && currentForum) openSubforumList(currentForum.categoryId, currentForum.forum); }, function (error) { toast('Не удалось загрузить подразделы (' + (error.code || 'ошибка') + ').'); });
+    onValue(ref(db, 'subforums'), function (snapshot) { subforums = Object.assign({}, builtInSubforums, snapshot.val() || {}); render(); if ($('#subforumDialog').open && currentForum) openSubforumList(currentForum.categoryId, currentForum.forum); }, function (error) { toast('Не удалось загрузить подразделы (' + (error.code || 'ошибка') + ').'); });
     onValue(ref(db, 'stats/memberCount'), function (snapshot) { memberCount = snapshot.exists() ? Number(snapshot.val()) : null; render(); }, function (error) { console.error('Cloudflare member count:', error.code); });
     onAuthStateChanged(auth, async function (nextUser) {
       user = nextUser;
@@ -559,8 +564,8 @@ function startCloudflare() {
             }, function (error) { console.error('Cloudflare profile count:', error.code); });
             const existing = await get(ref(db, 'categories'));
             const storedCategories = existing.val() || {};
-            if (storedCategories.layoutVersion !== 4) {
-              const seeded = { layoutVersion: 4 };
+            if (storedCategories.layoutVersion !== 5) {
+              const seeded = { layoutVersion: 5 };
               defaults.forEach(function (category) { seeded[category.id] = { title: category.title, icon: category.icon, forums: category.forums, forumSettings: {} }; });
               await set(ref(db, 'categories'), seeded);
             }
