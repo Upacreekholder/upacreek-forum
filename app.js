@@ -329,7 +329,8 @@ function openTopicDialog() {
   fillSubforums();
   $('#topicDialog').showModal();
 }
-$('#newTopicBtn').onclick = openTopicDialog;
+const globalNewTopicButton = $('#newTopicBtn');
+if (globalNewTopicButton) globalNewTopicButton.onclick = openTopicDialog;
 const sideJoinButton = $('#sideJoin');
 if (sideJoinButton) sideJoinButton.onclick = login;
 $('#sectionClose').onclick = function () { $('#sectionDialog').close(); };
