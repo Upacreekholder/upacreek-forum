@@ -1,15 +1,24 @@
-# Upacreek Cloudflare database
+# Upacreek forum on Cloudflare
 
-The forum still uses Firebase Authentication for email and password accounts. Forum data is served by the `upacreek-db` Worker and stored in the `upacreek-db` D1 database.
+The forum is hosted on GitHub Pages. Email/password accounts, forum records, roles, and admin access are handled by the Cloudflare Worker and D1 database.
+
+## Cloudflare resources
+
+- Worker: `upacreek-db` at `https://upacreek-db.eclipserprbx.workers.dev`
+- D1 database: `upacreek-db`
+- D1 binding: `DB`
+- Allowed browser origin: `https://forum.upacreek.space`
+
+The initial admin address is `gmeilkom2@gmail.com`. Register that address first; then grant admin access to its account from the Cloudflare D1 database after confirming the registration. The Worker does not grant privileges based on an unverified email address. Email verification and password recovery mail are not configured yet, so use a unique password.
 
 ## Deploy
 
-From this folder's parent project directory, with Wrangler authenticated to the Cloudflare account that owns the D1 database:
+From the forum repository root, with Wrangler authenticated to the Cloudflare account:
 
 ```powershell
 npx wrangler d1 execute upacreek-db --remote --file cloudflare/schema.sql --config cloudflare/wrangler.toml
 npx wrangler deploy --config cloudflare/wrangler.toml
 ```
 
-The frontend points to `https://upacreek-db.eclipserprbx.workers.dev/db`. Keep `ALLOWED_ORIGIN` set to `https://forum.upacreek.space`. Firebase email/password authentication must be restored by Google before registration and authenticated database writes can work.
+The frontend uses the Worker API directly. The legacy Firebase configuration and rules have been removed from the forum.
 

@@ -1,5 +1,4 @@
-// Small Firebase Realtime Database compatibility layer backed by the Upacreek Worker API.
-// Set this to the workers.dev URL after creating the Cloudflare Worker.
+// Realtime forum data interface backed by the Upacreek Cloudflare Worker API.
 const API_URL = 'https://upacreek-db.eclipserprbx.workers.dev/db';
 let currentAuth = null;
 

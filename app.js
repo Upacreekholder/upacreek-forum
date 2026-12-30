@@ -1,8 +1,5 @@
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
-import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile } from './cloudflare-auth.js';
 import { getDatabase, bindAuth, ref, get, set, update, push, remove, onValue } from './cloudflare-db.js';
-import { updateProfile } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
-import { firebaseConfig } from './firebase-config.js';
 
 const INITIAL_ADMIN = 'gmeilkom2@gmail.com';
 const assignableRoles = ['Лидер FIB', 'FIB', 'Лидер EMC', 'EMC', 'Лидер CPD', 'CPD', 'Лидер CSD', 'CSD', 'Специальный Администратор', 'Администратор', 'Главный разработчик', 'Разработчик'];
@@ -218,6 +215,8 @@ function openAuthDialog(mode) {
   $('#authConfirmLabel').hidden = !registering;
   $('#authPasswordConfirm').required = registering;
   $('#authPassword').autocomplete = registering ? 'new-password' : 'current-password';
+  $('#authPassword').minLength = 8;
+  $('#authPasswordConfirm').minLength = 8;
   $('#authSubmit').innerHTML = (registering ? 'Зарегистрироваться' : 'Войти') + ' <span>→</span>';
   $('#authModeToggle').textContent = registering ? 'Уже есть аккаунт? Войти' : 'Создать аккаунт';
   $('#authNote').textContent = '';
@@ -236,18 +235,16 @@ $('#authForm').onsubmit = async function (event) {
     if (registering) {
       const name = $('#authName').value.trim();
       if ($('#authPasswordConfirm').value !== password) { $('#authNote').textContent = 'Пароли не совпадают.'; return; }
-      const credential = await createUserWithEmailAndPassword(auth, email, password);
-      if (name) await updateProfile(credential.user, { displayName: name });
+      const credential = await createUserWithEmailAndPassword(auth, email, password, name);
       let profileSaved = false;
       if (db) {
         try {
           await set(ref(db, 'profiles/' + credential.user.uid), { email: email, displayName: name || 'Игрок', bio: '', lastSeenAt: Date.now() });
           profileSaved = true;
-        } catch (error) { console.error('Firebase profile creation:', error.code); }
+        } catch (error) { console.error('Cloudflare profile creation:', error.code); }
       }
-      await sendEmailVerification(credential.user).catch(function (error) { console.warn('Verification email could not be sent:', error.code); });
       $('#authDialog').close();
-      toast(profileSaved ? 'Аккаунт создан. Проверь почту, чтобы подтвердить адрес.' : 'Аккаунт создан. База форума пока отключена, поэтому профиль появится после её восстановления.');
+      toast(profileSaved ? 'Аккаунт создан.' : 'Аккаунт создан, профиль сохранится при следующем подключении базы.');
     } else {
       await signInWithEmailAndPassword(auth, email, password);
       $('#authDialog').close();
@@ -262,18 +259,12 @@ $('#authForm').onsubmit = async function (event) {
       'auth/user-not-found': 'Аккаунт не найден. Создай аккаунт или проверь почту.',
       'auth/wrong-password': 'Неверный пароль. Проверь его или восстанови.',
       'auth/too-many-requests': 'Слишком много попыток. Подожди немного и попробуй снова.',
-      'auth/operation-not-allowed': 'В Firebase не включена регистрация по почте и паролю.',
-      'auth/network-request-failed': 'Не удалось подключиться. Проверь интернет.'
+      'auth/operation-not-allowed': 'Регистрация временно недоступна.',
+      'auth/network-request-failed': 'Не удалось подключиться. Проверь интернет.',
+      'auth/weak-password': 'Пароль должен содержать не менее 8 символов.'
     };
     $('#authNote').textContent = messages[error.code] || 'Не удалось выполнить вход (' + (error.code || 'ошибка') + ').';
   }
-};
-$('#resetPassword').onclick = async function () {
-  if (!auth) return;
-  const email = $('#authEmail').value.trim().toLowerCase();
-  if (!email) { $('#authNote').textContent = 'Сначала введи адрес почты.'; return; }
-  try { await sendPasswordResetEmail(auth, email); $('#authNote').textContent = 'Если аккаунт с такой почтой существует, письмо для сброса пароля уже отправлено.'; }
-  catch (error) { $('#authNote').textContent = error.code === 'auth/invalid-email' ? 'Проверь адрес электронной почты.' : 'Не удалось отправить письмо (' + (error.code || 'ошибка') + ').'; }
 };
 function openTopicDialog() {
   if (!user) { toast('Войди или создай аккаунт, чтобы написать тему.'); login(); return; }
@@ -438,22 +429,20 @@ function showAdminTab(tab) {
     };
   });
 }
-function startFirebase() {
-  if (!firebaseConfig || !firebaseConfig.apiKey) { toast('Firebase не настроен.'); return; }
+function startCloudflare() {
   try {
-    const app = initializeApp(firebaseConfig);
-    auth = getAuth(app);
-    db = getDatabase(app);
+    auth = getAuth();
+    db = getDatabase();
     bindAuth(auth);
     onValue(ref(db, 'categories'), function (snapshot) {
       categories = mergeCategories(snapshot.exists() ? snapshot.val() : null);
       render();
     }, function (error) { toast('Не удалось загрузить разделы (' + (error.code || 'ошибка') + ').'); });
     onValue(ref(db, 'topics'), function (snapshot) { topics = snapshot.val() || {}; render(); }, function (error) { toast('Не удалось загрузить темы (' + (error.code || 'ошибка') + ').'); });
-    onValue(ref(db, 'stats/memberCount'), function (snapshot) { memberCount = snapshot.exists() ? Number(snapshot.val()) : null; render(); }, function (error) { console.error('Firebase member count:', error.code); });
+    onValue(ref(db, 'stats/memberCount'), function (snapshot) { memberCount = snapshot.exists() ? Number(snapshot.val()) : null; render(); }, function (error) { console.error('Cloudflare member count:', error.code); });
     onAuthStateChanged(auth, async function (nextUser) {
       user = nextUser;
-      isAdmin = !!user && user.emailVerified === true && (user.email || '').toLowerCase() === INITIAL_ADMIN;
+      isAdmin = false;
       if (user) {
         try {
           const savedProfile = await get(ref(db, 'profiles/' + user.uid));
@@ -466,22 +455,22 @@ function startFirebase() {
           if (isAdmin) {
             onValue(ref(db, 'profiles'), function (snapshot) {
               const count = Object.keys(snapshot.val() || {}).length;
-              set(ref(db, 'stats/memberCount'), count).catch(function (error) { console.error('Firebase member count update:', error.code); });
-            }, function (error) { console.error('Firebase profile count:', error.code); });
+              set(ref(db, 'stats/memberCount'), count).catch(function (error) { console.error('Cloudflare member count update:', error.code); });
+            }, function (error) { console.error('Cloudflare profile count:', error.code); });
             const existing = await get(ref(db, 'categories'));
             if (!existing.exists()) await set(ref(db, 'categories'), Object.fromEntries(defaults.map(function (category) { return [category.id, { title: category.title, icon: category.icon, forums: category.forums }]; })));
           }
-        } catch (error) { console.error('Firebase profile/admin check:', error.code); }
+        } catch (error) { console.error('Cloudflare profile/admin check:', error.code); }
       } else { profileData = {}; assignedRole = ''; }
       if (user) {
-        onValue(ref(db, 'rolesByUid/' + user.uid), function (snapshot) { assignedRole = snapshot.val() || ''; if ($('#profileDialog').open) $('#profileRole').textContent = 'Роль: ' + (assignedRole || 'Игрок'); }, function (error) { console.error('Firebase role check:', error.code); });
+      onValue(ref(db, 'rolesByUid/' + user.uid), function (snapshot) { assignedRole = snapshot.val() || ''; if ($('#profileDialog').open) $('#profileRole').textContent = 'Роль: ' + (assignedRole || 'Игрок'); }, function (error) { console.error('Cloudflare role check:', error.code); });
       }
       updateAccount();
       render();
     });
-  } catch (error) { console.error(error); toast('Не удалось запустить Firebase. Проверьте настройки проекта.'); }
+  } catch (error) { console.error(error); toast('Не удалось подключиться к Cloudflare. Обнови страницу позже.'); }
 }
 $('#menuBtn').onclick = function () { document.querySelector('.topbar nav').classList.toggle('menu-open'); };
 render();
-startFirebase();
+startCloudflare();
 

@@ -5,8 +5,6 @@ workers_dev = true
 
 [vars]
 ALLOWED_ORIGIN = "https://forum.upacreek.space"
-FIREBASE_PROJECT_ID = "upacreek-rp"
-BOOTSTRAP_ADMIN_EMAIL = "gmeilkom2@gmail.com"
 
 [[d1_databases]]
 binding = "DB"
