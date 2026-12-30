@@ -161,6 +161,12 @@ function openForumDialog(categoryId, forumName, subforumId) {
   $('#forumTitle').textContent = subforum ? subforum.title : forumName;
   const list = $('#forumTopics');
   const rows = Object.entries(topics).filter(function (entry) { return currentSubforumId ? entry[1].subforumId === currentSubforumId : entry[1].categoryId === categoryId && entry[1].forum === forumName && !entry[1].subforumId; });
+  const sortMode = $('#topicSort').value || 'activity';
+  rows.sort(function (a, b) {
+    if (sortMode === 'newest') return (b[1].createdAt || 0) - (a[1].createdAt || 0);
+    if (sortMode === 'replies') return Object.keys(b[1].replies || {}).length - Object.keys(a[1].replies || {}).length || topicActivity(b[1]) - topicActivity(a[1]);
+    return topicActivity(b[1]) - topicActivity(a[1]);
+  });
   const pinned = rows.filter(function (entry) { return entry[1].pinned === true; });
   const normal = rows.filter(function (entry) { return entry[1].pinned !== true; });
   const renderTopicRows = function (entries) { return entries.map(function (entry) {
@@ -358,6 +364,7 @@ $('#forumBack').onclick = function () {
   $('#forumDialog').close();
   if (currentForum) openSubforumList(currentForum.categoryId, currentForum.forum);
 };
+$('#topicSort').onchange = function () { if (currentForum) openForumDialog(currentForum.categoryId, currentForum.forum, currentSubforumId); };
 $('#forumNewTopic').onclick = function () {
   $('#forumDialog').close();
   openTopicDialog();
