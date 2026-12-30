@@ -5,6 +5,11 @@
       ".write": "auth != null && (auth.token.email === 'gmeilkom2@gmail.com' || root.child('adminsByUid').child(auth.uid).val() === true)",
       "$uid": { ".read": "auth != null && auth.uid === $uid" }
     },
+    "rolesByUid": {
+      ".read": "auth != null && (auth.token.email === 'gmeilkom2@gmail.com' || root.child('adminsByUid').child(auth.uid).val() === true)",
+      ".write": "auth != null && (auth.token.email === 'gmeilkom2@gmail.com' || root.child('adminsByUid').child(auth.uid).val() === true)",
+      "$uid": { ".read": "auth != null && auth.uid === $uid" }
+    },
     "profiles": {
       ".read": "auth != null && (auth.token.email === 'gmeilkom2@gmail.com' || root.child('adminsByUid').child(auth.uid).val() === true)",
       "$uid": {
