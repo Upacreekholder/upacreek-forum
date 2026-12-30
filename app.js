@@ -9,8 +9,8 @@ const assignableRoles = ['Лидер FIB', 'FIB', 'Лидер EMC', 'EMC', 'Ли
 const defaults = [
   { id: 'news', title: 'НОВОСТИ И ИНФОРМАЦИЯ', icon: '◉', forums: [['Обновления Upacreek', 'Новости проекта, патчноуты и планы команды.'], ['Правила проекта', 'Правила форума и игрового сообщества.'], ['События и конкурсы', 'Анонсы мероприятий и итоги конкурсов.']] },
   { id: 'community', title: 'СООБЩЕСТВО', icon: '✳', forums: [['Общий раздел', 'Знакомься, общайся и делись впечатлениями.'], ['Предложения по улучшению', 'Идеи, которые помогут сделать проект лучше.'], ['Вопросы и помощь', 'Задай вопрос игрокам и команде проекта.'], ['Поиск команды', 'Найди друзей и компанию для игры.']] },
-  { id: 'game', title: 'ИГРОВЫЕ ОБРАЩЕНИЯ', icon: '⌁', forums: [['Жалобы на игроков', 'Сообщи о нарушении правил игроком.'], ['Жалобы на администрацию', 'Обращения по работе администрации проекта.'], ['Заявки и обращения', 'Игровые заявки и вопросы к команде.'], ['Обжалование наказания', 'Обсуди выданное игровое наказание.']] },
-  { id: 'organizations', title: 'ОРГАНИЗАЦИИ', icon: '⚑', forums: [['FIB', 'Новости, набор и обсуждения организации FIB.'], ['EMC', 'Новости, набор и обсуждения организации EMC.'], ['CPD', 'Новости, набор и обсуждения организации CPD.'], ['CSD', 'Новости, набор и обсуждения организации CSD.']] },
+  { id: 'game', title: 'ИГРОВЫЕ ОБРАЩЕНИЯ', icon: '⌁', forums: [['Жалобы на игроков', 'Сообщи о нарушении правил игроком.'], ['Жалобы на администрацию', 'Обращения по работе администрации проекта.'], ['Жалобы на лидеров', 'Обращения по работе лидеров организаций.'], ['Заявки и обращения', 'Игровые заявки и вопросы к команде.'], ['Обжалование наказания', 'Обсуди выданное игровое наказание.']] },
+  { id: 'organizations', title: 'ОРГАНИЗАЦИИ', icon: '⚑', forums: [['FIB', 'Новости, набор и обсуждения организации FIB.'], ['EMC', 'Новости, набор и обсуждения организации EMC.'], ['CPD', 'Новости, набор и обсуждения организации CPD.'], ['CSD', 'Новости, набор и обсуждения организации CSD.'], ['Заявки на лидерство', 'Обсуждение набора и заявок на лидерские посты.']] },
   { id: 'offtopic', title: 'ОБЩЕНИЕ И ТВОРЧЕСТВО', icon: '✦', forums: [['Медиа и творчество', 'Скриншоты, видео, арты и истории игроков.'], ['Свободная тема', 'Общение на любые темы.']] }
 ];
 let db = null;
@@ -18,6 +18,7 @@ let auth = null;
 let user = null;
 let isAdmin = false;
 let categories = defaults.slice();
+const openCategories = new Set();
 let topics = {};
 let currentForum = null;
 let currentTopicId = null;
@@ -59,13 +60,28 @@ function render() {
   categories.forEach(function (category) {
     const section = document.createElement('section');
     section.className = 'category';
-    const heading = document.createElement('div');
+    const heading = document.createElement('button');
     heading.className = 'category-title';
-    heading.textContent = category.title;
+    heading.type = 'button';
+    heading.setAttribute('aria-expanded', openCategories.has(category.id) ? 'true' : 'false');
+    heading.setAttribute('aria-label', (openCategories.has(category.id) ? 'Свернуть раздел ' : 'Открыть раздел ') + category.title);
+    const title = document.createElement('span');
+    title.textContent = category.title;
     const count = document.createElement('small');
-    count.textContent = String((category.forums || []).length) + ' РАЗДЕЛА';
-    heading.appendChild(count);
+    count.textContent = String((category.forums || []).length) + ' ПОДРАЗДЕЛОВ';
+    const chevron = document.createElement('span');
+    chevron.className = 'category-chevron';
+    chevron.textContent = '⌄';
+    heading.append(title, count, chevron);
+    heading.onclick = function () {
+      if (openCategories.has(category.id)) openCategories.delete(category.id);
+      else openCategories.add(category.id);
+      render();
+    };
     section.appendChild(heading);
+    section.classList.toggle('open', openCategories.has(category.id));
+    const body = document.createElement('div');
+    body.className = 'category-body';
     (category.forums || []).forEach(function (forum) {
       const matchingEntries = Object.entries(topics).filter(function (entry) { return entry[1].categoryId === category.id && entry[1].forum === forum[0]; }).sort(function (a, b) { return topicActivity(b[1]) - topicActivity(a[1]); });
       const matching = matchingEntries.map(function (entry) { return entry[1]; });
@@ -84,14 +100,15 @@ function render() {
       const latestAuthor = latestReply ? latestReply.authorName || 'Игрок' : latest ? latest[1].authorName || 'Игрок' : '';
       const latestMarkup = latest ? '<div class="forum-last"><span>ПОСЛЕДНЯЯ ТЕМА</span><b>' + escapeHtml(latest[1].title || 'Обсуждение') + '</b><small>' + escapeHtml(latestAuthor) + ' · ' + new Date(topicActivity(latest[1])).toLocaleDateString('ru-RU') + '</small></div>' : '<div class="forum-last forum-empty-last"><span>ПОСЛЕДНЯЯ ТЕМА</span><small>Пока нет обсуждений</small></div>';
       row.innerHTML = '<div class="forum-icon">' + escapeHtml(category.icon || '◉') + '</div>' +
-        '<div class="forum-main"><button class="forum-open" data-category-id="' + escapeHtml(category.id) + '" data-forum-name="' + escapeHtml(forum[0]) + '"><h3>' + escapeHtml(forum[0]) + '</h3><p>' + escapeHtml(forum[1] || 'Общение и новости сообщества Upacreek RP.') + '</p><span class="forum-enter-label">Открыть подраздел <b>→</b></span></button>' + (previews ? '<div class="forum-previews">' + previews + '</div>' : '') + '</div>' +
+        '<div class="forum-main"><button class="forum-open" data-category-id="' + escapeHtml(category.id) + '" data-forum-name="' + escapeHtml(forum[0]) + '"><h3>' + escapeHtml(forum[0]) + '</h3><p>' + escapeHtml(forum[1] || 'Общение и новости сообщества Upacreek RP.') + '</p></button>' + (previews ? '<div class="forum-previews">' + previews + '</div>' : '') + '</div>' +
         latestMarkup + '<div class="forum-count"><b>' + matching.length + '</b>тем<br>' + replyCount + ' ответов</div>';
       row.querySelector('.forum-open').onclick = function () { openForumDialog(category.id, forum[0]); };
       row.querySelectorAll('[data-topic-id]').forEach(function (button) {
         button.onclick = function (event) { event.stopPropagation(); openTopic(button.dataset.topicId); };
       });
-      section.appendChild(row);
+      body.appendChild(row);
     });
+    section.appendChild(body);
     root.appendChild(section);
   });
   if ($('#statTopics')) $('#statTopics').textContent = total.toLocaleString('ru-RU');
