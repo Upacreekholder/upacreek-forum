@@ -186,7 +186,8 @@ function openTopicDialog() {
   $('#topicDialog').showModal();
 }
 $('#newTopicBtn').onclick = openTopicDialog;
-$('#sideJoin').onclick = login;
+const sideJoinButton = $('#sideJoin');
+if (sideJoinButton) sideJoinButton.onclick = login;
 $('#forumClose').onclick = function () { $('#forumDialog').close(); };
 $('#forumNewTopic').onclick = function () {
   $('#forumDialog').close();
