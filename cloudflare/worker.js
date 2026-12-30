@@ -1,9 +1,8 @@
 const SESSION_DAYS = 30;
 const ITERATIONS = 100000;
-const FORUM_LAYOUT_VERSION = 5;
+const FORUM_LAYOUT_VERSION = 6;
 const DEFAULT_FORUMS = {
   main: ['Новости и информация', 'Технический раздел', 'Правила проекта', 'Амнистии', 'Предложения по улучшению игры (мода)'],
-  servers: ['Сервера Upacreek RP', 'Сервера Upacreek Online'],
   other: ['Игровое комьюнити']
 };
 let schemaPromise = null;
