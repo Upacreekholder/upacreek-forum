@@ -1,5 +1,11 @@
 const SESSION_DAYS = 30;
 const ITERATIONS = 100000;
+const FORUM_LAYOUT_VERSION = 4;
+const DEFAULT_FORUMS = {
+  main: ['Новости и информация', 'Технический раздел', 'Правила проекта', 'Амнистии', 'Предложения по улучшению игры'],
+  servers: ['Сервера Upacreek RP', 'Сервера Upacreek Mobile'],
+  other: ['Игровое комьюнити']
+};
 let schemaPromise = null;
 
 function json(value, status, origin) {
@@ -81,6 +87,14 @@ async function isAdmin(db, user, env) {
   return !!row && JSON.parse(row.value) === true;
 }
 function selfPath(path, root, uid) { return path === root + '/' + uid || path.startsWith(root + '/' + uid + '/'); }
+async function forumPolicy(db, categoryId, forumName) {
+  const categories = await readTree(db, 'categories') || {};
+  const seededLayout = categories.layoutVersion === FORUM_LAYOUT_VERSION;
+  const category = seededLayout ? categories[categoryId] : (DEFAULT_FORUMS[categoryId] ? { forums: DEFAULT_FORUMS[categoryId].map(function (name) { return [name, '']; }), forumSettings: {} } : null);
+  const exists = !!category && Array.isArray(category.forums) && category.forums.some(function (forum) { return Array.isArray(forum) && forum[0] === forumName; });
+  const settings = category && category.forumSettings && category.forumSettings[forumName] || {};
+  return { exists: exists, settings: settings };
+}
 async function authorizeRead(path, user, db, env) {
   if (path === 'categories' || path.startsWith('categories/') || path === 'topics' || path.startsWith('topics/') || path === 'subforums' || path.startsWith('subforums/') || path === 'stats/memberCount') return true;
   if (!user) return false;
@@ -94,19 +108,13 @@ async function authorizeWrite(path, op, value, user, db, env) {
   if (path === 'subforums' && op === 'push' && value && value.authorUid === user.sub) {
     const title = String(value.title || '').trim();
     const description = String(value.description || '').trim();
-    const categories = await readTree(db, 'categories') || {};
-    const category = categories[value.categoryId];
-    const forumExists = category && Array.isArray(category.forums) && category.forums.some(function (forum) { return Array.isArray(forum) && forum[0] === value.forum; });
-    const settings = category && category.forumSettings && category.forumSettings[value.forum] || {};
-    return title.length >= 2 && title.length <= 70 && description.length <= 260 && forumExists && settings.allowSubforums !== false;
+    const policy = await forumPolicy(db, value.categoryId, value.forum);
+    return title.length >= 2 && title.length <= 70 && description.length <= 260 && policy.exists && policy.settings.allowSubforums !== false;
   }
   if (path === 'topics' && op === 'push' && value && value.authorUid === user.sub) {
-    const categories = await readTree(db, 'categories') || {};
-    const category = categories[value.categoryId];
-    const forumExists = category && Array.isArray(category.forums) && category.forums.some(function (forum) { return Array.isArray(forum) && forum[0] === value.forum; });
-    const settings = category && category.forumSettings && category.forumSettings[value.forum] || {};
-    if (!forumExists || settings.allowTopics === false) return false;
-    if (settings.allowSubforums === false) return !value.subforumId;
+    const policy = await forumPolicy(db, value.categoryId, value.forum);
+    if (!policy.exists || policy.settings.allowTopics === false) return false;
+    if (policy.settings.allowSubforums === false) return !value.subforumId;
     if (!value.subforumId) return false;
     const subforum = await readTree(db, 'subforums/' + value.subforumId);
     return !!subforum && subforum.categoryId === value.categoryId && subforum.forum === value.forum;
