@@ -1,5 +1,5 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
 import { getDatabase, ref, get, set, update, push, remove, onValue } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js';
 import { updateProfile } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
 import { firebaseConfig } from './firebase-config.js';
@@ -25,6 +25,7 @@ let currentTopicId = null;
 let profileData = {};
 let assignedRole = '';
 let memberCount = null;
+let authMode = 'login';
 const $ = function (selector) { return document.querySelector(selector); };
 const escapeHtml = function (value) {
   const chars = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -167,7 +168,7 @@ function renderReplies(topic) {
     return '<article class="reply"><b>' + escapeHtml(entry[1].authorName || 'Игрок') + '</b><p>' + escapeHtml(entry[1].body || '') + '</p></article>';
   }).join('') : '<p class="empty-topics">Ответов пока нет.</p>';
   $('#replyForm').hidden = !user;
-  if (!user) $('#topicReplies').insertAdjacentHTML('beforeend', '<p class="reply-signin">Чтобы ответить, войди через Google.</p>');
+  if (!user) $('#topicReplies').insertAdjacentHTML('beforeend', '<p class="reply-signin">Чтобы ответить, войди или создай аккаунт.</p>');
 }
 function updateAccount() {
   const area = $('#account');
@@ -192,7 +193,7 @@ function openProfile() {
 $('#profileClose').onclick = function () { $('#profileDialog').close(); };
 $('#profileForm').onsubmit = async function (event) {
   event.preventDefault();
-  if (!user || !db) { toast('Войди через Google, чтобы сохранить профиль.'); return; }
+  if (!user || !db) { toast('Войди, чтобы сохранить профиль.'); return; }
   const displayName = $('#profileName').value.trim();
   const bio = $('#profileBio').value.trim();
   try {
@@ -206,11 +207,31 @@ $('#profileForm').onsubmit = async function (event) {
 };
 $('#logoutBtn').onclick = function () { signOut(auth); };
 async function login() {
+  openAuthDialog('login');
+}
+function openAuthDialog(mode) {
+  authMode = mode || 'login';
+  const registering = authMode === 'register';
+  $('#authTitle').textContent = registering ? 'Создать аккаунт' : 'Вход на форум';
+  $('#authNameLabel').hidden = !registering;
+  $('#authName').required = registering;
+  $('#authConfirmLabel').hidden = !registering;
+  $('#authPasswordConfirm').required = registering;
+  $('#authPassword').autocomplete = registering ? 'new-password' : 'current-password';
+  $('#authSubmit').innerHTML = (registering ? 'Зарегистрироваться' : 'Войти') + ' <span>→</span>';
+  $('#authModeToggle').textContent = registering ? 'Уже есть аккаунт? Войти' : 'Создать аккаунт';
+  $('#authNote').textContent = '';
+  $('#authDialog').showModal();
+}
+$('#authClose').onclick = function () { $('#authDialog').close(); };
+$('#authModeToggle').onclick = function () { openAuthDialog(authMode === 'login' ? 'register' : 'login'); };
+$('#googleLogin').onclick = async function () {
   if (!auth) { toast('Сервис входа сейчас недоступен. Попробуйте обновить страницу.'); return; }
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   try {
     await signInWithPopup(auth, provider);
+    $('#authDialog').close();
   } catch (error) {
     if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported'].includes(error.code)) {
       try { await signInWithRedirect(auth, provider); return; } catch (redirectError) { error = redirectError; }
@@ -221,11 +242,61 @@ async function login() {
       'auth/operation-not-allowed': 'В Firebase выключен вход через Google.',
       'auth/network-request-failed': 'Не удалось подключиться к Firebase. Проверьте интернет.'
     };
-    toast(messages[error.code] || 'Не удалось войти через Google (' + (error.code || 'ошибка') + ').');
+    $('#authNote').textContent = messages[error.code] || 'Не удалось войти через Google (' + (error.code || 'ошибка') + ').';
   }
-}
+};
+$('#authForm').onsubmit = async function (event) {
+  event.preventDefault();
+  if (!auth) { $('#authNote').textContent = 'Сервис входа пока недоступен. Обнови страницу и попробуй ещё раз.'; return; }
+  const email = $('#authEmail').value.trim().toLowerCase();
+  const password = $('#authPassword').value;
+  const registering = authMode === 'register';
+  $('#authNote').textContent = '';
+  try {
+    if (registering) {
+      const name = $('#authName').value.trim();
+      if ($('#authPasswordConfirm').value !== password) { $('#authNote').textContent = 'Пароли не совпадают.'; return; }
+      const credential = await createUserWithEmailAndPassword(auth, email, password);
+      if (name) await updateProfile(credential.user, { displayName: name });
+      let profileSaved = false;
+      if (db) {
+        try {
+          await set(ref(db, 'profiles/' + credential.user.uid), { email: email, displayName: name || 'Игрок', bio: '', lastSeenAt: Date.now() });
+          profileSaved = true;
+        } catch (error) { console.error('Firebase profile creation:', error.code); }
+      }
+      await sendEmailVerification(credential.user).catch(function (error) { console.warn('Verification email could not be sent:', error.code); });
+      $('#authDialog').close();
+      toast(profileSaved ? 'Аккаунт создан. Проверь почту, чтобы подтвердить адрес.' : 'Аккаунт создан. База форума пока отключена, поэтому профиль появится после её восстановления.');
+    } else {
+      await signInWithEmailAndPassword(auth, email, password);
+      $('#authDialog').close();
+      toast('Ты вошёл на форум.');
+    }
+  } catch (error) {
+    const messages = {
+      'auth/email-already-in-use': 'Аккаунт с этой почтой уже есть. Войди или восстанови пароль.',
+      'auth/invalid-email': 'Проверь адрес электронной почты.',
+      'auth/weak-password': 'Пароль должен содержать не менее 6 символов.',
+      'auth/invalid-credential': 'Почта или пароль указаны неверно.',
+      'auth/user-not-found': 'Аккаунт не найден. Создай аккаунт или проверь почту.',
+      'auth/wrong-password': 'Неверный пароль. Проверь его или восстанови.',
+      'auth/too-many-requests': 'Слишком много попыток. Подожди немного и попробуй снова.',
+      'auth/operation-not-allowed': 'В Firebase не включена регистрация по почте и паролю.',
+      'auth/network-request-failed': 'Не удалось подключиться. Проверь интернет.'
+    };
+    $('#authNote').textContent = messages[error.code] || 'Не удалось выполнить вход (' + (error.code || 'ошибка') + ').';
+  }
+};
+$('#resetPassword').onclick = async function () {
+  if (!auth) return;
+  const email = $('#authEmail').value.trim().toLowerCase();
+  if (!email) { $('#authNote').textContent = 'Сначала введи адрес почты.'; return; }
+  try { await sendPasswordResetEmail(auth, email); $('#authNote').textContent = 'Если аккаунт с такой почтой существует, письмо для сброса пароля уже отправлено.'; }
+  catch (error) { $('#authNote').textContent = error.code === 'auth/invalid-email' ? 'Проверь адрес электронной почты.' : 'Не удалось отправить письмо (' + (error.code || 'ошибка') + ').'; }
+};
 function openTopicDialog() {
-  if (!user) { toast('Первый вход через Google создаёт аккаунт.'); login(); return; }
+  if (!user) { toast('Войди или создай аккаунт, чтобы написать тему.'); login(); return; }
   const select = $('#topicCategory');
   select.innerHTML = '';
   categories.forEach(function (category) {
@@ -254,7 +325,7 @@ $('#forumNewTopic').onclick = function () {
 $('#readTopicClose').onclick = function () { $('#readTopicDialog').close(); };
 $('#replyForm').onsubmit = async function (event) {
   event.preventDefault();
-  if (!db || !user || !currentTopicId) { toast('Войди через Google, чтобы ответить.'); return; }
+  if (!db || !user || !currentTopicId) { toast('Войди на форум, чтобы ответить.'); return; }
   const body = $('#replyBody').value.trim();
   if (!body) return;
   try {
@@ -266,7 +337,7 @@ $('#replyForm').onsubmit = async function (event) {
 $('#loginBtn').onclick = login;
 $('#topicForm').onsubmit = async function (event) {
   event.preventDefault();
-  if (!db || !user) { toast('Войдите через Google, чтобы опубликовать тему.'); return; }
+  if (!db || !user) { toast('Войди, чтобы опубликовать тему.'); return; }
   const parts = $('#topicCategory').value.split('|');
   const topic = { categoryId: parts[0], forum: parts.slice(1).join('|'), title: $('#topicTitle').value.trim(), body: $('#topicBody').value.trim(), authorName: profileData.displayName || user.displayName || user.email, authorUid: user.uid, createdAt: Date.now() };
   try {
@@ -301,17 +372,17 @@ function showAdminTab(tab) {
       Object.keys(adminMap).forEach(function (uid) {
         adminRows += '<div class="admin-item"><span>' + escapeHtml((profileMap[uid] && profileMap[uid].email) || uid) + '</span><button data-remove-admin="' + escapeHtml(uid) + '">Убрать доступ</button></div>';
       });
-      panel.innerHTML = '<p>Выдать права можно аккаунту, который уже входил на форум через Google.</p>' +
-        '<div class="admin-item"><span>' + INITIAL_ADMIN + '</span><b>главный администратор</b></div>' +
+      panel.innerHTML = '<p>Выдать права можно аккаунту, который уже зарегистрировался и входил на форум.</p>' +
+      '<div class="admin-item"><span>' + INITIAL_ADMIN + '</span><b>главный администратор</b></div>' +
         (adminRows || '<p>Дополнительных администраторов пока нет.</p>') +
-        '<div class="admin-actions"><input id="adminEmail" type="email" placeholder="почта Google аккаунта"><button class="create-topic" id="grantAdmin">Выдать доступ</button></div>' +
+        '<div class="admin-actions"><input id="adminEmail" type="email" placeholder="почта аккаунта"><button class="create-topic" id="grantAdmin">Выдать доступ</button></div>' +
         '<p>Зарегистрировано аккаунтов: ' + rows.length + '.</p>';
       $('#grantAdmin').onclick = async function () {
         const email = $('#adminEmail').value.trim().toLowerCase();
         const match = rows.find(function (entry) { return (entry[1].email || '').toLowerCase() === email; });
         if (!email.includes('@')) { toast('Введите корректную почту.'); return; }
         if (email === INITIAL_ADMIN) { toast('Это главный администратор.'); return; }
-        if (!match) { toast('Пользователь должен сначала войти на форум через Google.'); return; }
+        if (!match) { toast('Пользователь должен сначала зарегистрироваться и войти на форум.'); return; }
         try { await set(ref(db, 'adminsByUid/' + match[0]), true); toast('Права администратора выданы.'); showAdminTab('admins'); }
         catch (error) { toast('Не удалось выдать права (' + (error.code || 'ошибка') + ').'); }
       };
@@ -339,7 +410,7 @@ function showAdminTab(tab) {
         const account = profileMap[entry[0]] || {};
         return '<div class="admin-item"><span>' + escapeHtml(account.displayName || account.email || entry[0]) + '<small>' + escapeHtml(account.email || '') + '</small></span><b>' + escapeHtml(entry[1]) + '</b><button data-removerole="' + escapeHtml(entry[0]) + '">Снять роль</button></div>';
       }).join('');
-      panel.innerHTML = '<p>Роли назначаются аккаунтам, которые уже входили на форум через Google.</p>' +
+      panel.innerHTML = '<p>Роли назначаются аккаунтам, которые уже зарегистрировались и входили на форум.</p>' +
         (users.length ? '<div class="admin-actions"><select id="roleUser">' + options + '</select><select id="roleChoice">' + roleOptions + '</select><button class="create-topic" id="grantRole">Выдать роль</button></div>' : '<p>Сначала попроси пользователя войти на форум.</p>') +
         (roleRows || '<p>Назначенных ролей пока нет.</p>');
       if ($('#grantRole')) $('#grantRole').onclick = async function () {
@@ -402,7 +473,7 @@ function startFirebase() {
     onValue(ref(db, 'stats/memberCount'), function (snapshot) { memberCount = snapshot.exists() ? Number(snapshot.val()) : null; render(); }, function (error) { console.error('Firebase member count:', error.code); });
     onAuthStateChanged(auth, async function (nextUser) {
       user = nextUser;
-      isAdmin = !!user && (user.email || '').toLowerCase() === INITIAL_ADMIN;
+      isAdmin = !!user && user.emailVerified === true && (user.email || '').toLowerCase() === INITIAL_ADMIN;
       if (user) {
         try {
           const savedProfile = await get(ref(db, 'profiles/' + user.uid));
