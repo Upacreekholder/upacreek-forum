@@ -7,10 +7,11 @@ import { firebaseConfig } from './firebase-config.js';
 const INITIAL_ADMIN = 'gmeilkom2@gmail.com';
 const assignableRoles = ['Лидер FIB', 'FIB', 'Лидер EMC', 'EMC', 'Лидер CPD', 'CPD', 'Лидер CSD', 'CSD', 'Специальный Администратор', 'Администратор', 'Главный разработчик', 'Разработчик'];
 const defaults = [
-  { id: 'news', title: 'НОВОСТИ ПРОЕКТА', icon: '◉', forums: [['Обновления Upacreek', 'Главные новости, патчноуты и планы проекта.'], ['События и конкурсы', 'Анонсы мероприятий и итоги конкурсов.']] },
-  { id: 'community', title: 'СООБЩЕСТВО', icon: '✳', forums: [['Общий раздел', 'Знакомься, общайся и делись впечатлениями.'], ['Предложения по улучшению', 'Идеи, которые помогут сделать проект лучше.'], ['Вопросы и помощь', 'Ответы на частые вопросы сообщества.']] },
-  { id: 'game', title: 'ИГРОВОЙ МИР', icon: '⌁', forums: [['Жалобы', 'Сообщи о нарушении правил проекта.'], ['Заявки и обращения', 'Обращения к администрации и игровые заявки.'], ['Организации', 'Набор, новости и жизнь организаций.']] },
-  { id: 'offtopic', title: 'ТВОРЧЕСТВО И ОБЩЕНИЕ', icon: '✦', forums: [['Медиа и творчество', 'Скриншоты, видео, арты и истории игроков.'], ['Свободная тема', 'Общение на любые темы.']] }
+  { id: 'news', title: 'НОВОСТИ И ИНФОРМАЦИЯ', icon: '◉', forums: [['Обновления Upacreek', 'Новости проекта, патчноуты и планы команды.'], ['Правила проекта', 'Правила форума и игрового сообщества.'], ['События и конкурсы', 'Анонсы мероприятий и итоги конкурсов.']] },
+  { id: 'community', title: 'СООБЩЕСТВО', icon: '✳', forums: [['Общий раздел', 'Знакомься, общайся и делись впечатлениями.'], ['Предложения по улучшению', 'Идеи, которые помогут сделать проект лучше.'], ['Вопросы и помощь', 'Задай вопрос игрокам и команде проекта.'], ['Поиск команды', 'Найди друзей и компанию для игры.']] },
+  { id: 'game', title: 'ИГРОВЫЕ ОБРАЩЕНИЯ', icon: '⌁', forums: [['Жалобы на игроков', 'Сообщи о нарушении правил игроком.'], ['Жалобы на администрацию', 'Обращения по работе администрации проекта.'], ['Заявки и обращения', 'Игровые заявки и вопросы к команде.'], ['Обжалование наказания', 'Обсуди выданное игровое наказание.']] },
+  { id: 'organizations', title: 'ОРГАНИЗАЦИИ', icon: '⚑', forums: [['FIB', 'Новости, набор и обсуждения организации FIB.'], ['EMC', 'Новости, набор и обсуждения организации EMC.'], ['CPD', 'Новости, набор и обсуждения организации CPD.'], ['CSD', 'Новости, набор и обсуждения организации CSD.']] },
+  { id: 'offtopic', title: 'ОБЩЕНИЕ И ТВОРЧЕСТВО', icon: '✦', forums: [['Медиа и творчество', 'Скриншоты, видео, арты и истории игроков.'], ['Свободная тема', 'Общение на любые темы.']] }
 ];
 let db = null;
 let auth = null;
@@ -29,6 +30,19 @@ const escapeHtml = function (value) {
 };
 function topicActivity(topic) {
   return Object.values(topic.replies || {}).reduce(function (latest, reply) { return Math.max(latest, reply.createdAt || 0); }, topic.updatedAt || topic.createdAt || 0);
+}
+function mergeCategories(saved) {
+  const stored = saved || {};
+  const merged = defaults.map(function (base) {
+    const old = stored[base.id] || {};
+    const oldForums = Array.isArray(old.forums) ? old.forums : [];
+    const seen = new Set(oldForums.map(function (forum) { return forum[0]; }));
+    return Object.assign({}, base, old, { forums: oldForums.concat(base.forums.filter(function (forum) { return !seen.has(forum[0]); })) });
+  });
+  Object.entries(stored).forEach(function (entry) {
+    if (!defaults.some(function (base) { return base.id === entry[0]; })) merged.push(Object.assign({ id: entry[0] }, entry[1]));
+  });
+  return merged;
 }
 function toast(message) {
   const box = $('#toast');
@@ -70,7 +84,7 @@ function render() {
       const latestAuthor = latestReply ? latestReply.authorName || 'Игрок' : latest ? latest[1].authorName || 'Игрок' : '';
       const latestMarkup = latest ? '<div class="forum-last"><span>ПОСЛЕДНЯЯ ТЕМА</span><b>' + escapeHtml(latest[1].title || 'Обсуждение') + '</b><small>' + escapeHtml(latestAuthor) + ' · ' + new Date(topicActivity(latest[1])).toLocaleDateString('ru-RU') + '</small></div>' : '<div class="forum-last forum-empty-last"><span>ПОСЛЕДНЯЯ ТЕМА</span><small>Пока нет обсуждений</small></div>';
       row.innerHTML = '<div class="forum-icon">' + escapeHtml(category.icon || '◉') + '</div>' +
-        '<button class="forum-main forum-open" data-category-id="' + escapeHtml(category.id) + '" data-forum-name="' + escapeHtml(forum[0]) + '"><h3>' + escapeHtml(forum[0]) + '</h3><p>' + escapeHtml(forum[1] || 'Общение и новости сообщества Upacreek RP.') + '</p>' + previews + '</button>' +
+        '<div class="forum-main"><button class="forum-open" data-category-id="' + escapeHtml(category.id) + '" data-forum-name="' + escapeHtml(forum[0]) + '"><h3>' + escapeHtml(forum[0]) + '</h3><p>' + escapeHtml(forum[1] || 'Общение и новости сообщества Upacreek RP.') + '</p><span class="forum-enter-label">Открыть подраздел <b>→</b></span></button>' + (previews ? '<div class="forum-previews">' + previews + '</div>' : '') + '</div>' +
         latestMarkup + '<div class="forum-count"><b>' + matching.length + '</b>тем<br>' + replyCount + ' ответов</div>';
       row.querySelector('.forum-open').onclick = function () { openForumDialog(category.id, forum[0]); };
       row.querySelectorAll('[data-topic-id]').forEach(function (button) {
@@ -338,7 +352,7 @@ function startFirebase() {
     db = getDatabase(app);
     getRedirectResult(auth).catch(function (error) { toast('Не удалось завершить вход (' + (error.code || 'ошибка') + ').'); });
     onValue(ref(db, 'categories'), function (snapshot) {
-      categories = snapshot.exists() ? Object.entries(snapshot.val()).map(function (entry) { return Object.assign({ id: entry[0] }, entry[1]); }) : defaults.slice();
+      categories = mergeCategories(snapshot.exists() ? snapshot.val() : null);
       render();
     }, function (error) { toast('Не удалось загрузить разделы (' + (error.code || 'ошибка') + ').'); });
     onValue(ref(db, 'topics'), function (snapshot) { topics = snapshot.val() || {}; render(); }, function (error) { toast('Не удалось загрузить темы (' + (error.code || 'ошибка') + ').'); });
