@@ -16,6 +16,8 @@ let user = null;
 let isAdmin = false;
 let categories = defaults.slice();
 let topics = {};
+let currentForum = null;
+let currentTopicId = null;
 const $ = function (selector) { return document.querySelector(selector); };
 const escapeHtml = function (value) {
   const chars = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -50,17 +52,54 @@ function render() {
       row.className = 'forum-row';
       let previews = '';
       matching.slice(0, 2).forEach(function (topic) {
-        previews += '<p class="topic-preview">↳ <b>' + escapeHtml(topic.title) + '</b> · ' + escapeHtml(topic.authorName || 'Игрок') + '</p>';
+        const topicId = Object.keys(topics).find(function (id) { return topics[id] === topic; });
+        previews += '<button class="topic-preview" data-topic-id="' + escapeHtml(topicId || '') + '">↳ <b>' + escapeHtml(topic.title) + '</b> · ' + escapeHtml(topic.authorName || 'Игрок') + '</button>';
       });
       row.innerHTML = '<div class="forum-icon">' + escapeHtml(category.icon || '◉') + '</div>' +
-        '<div class="forum-main"><h3>' + escapeHtml(forum[0]) + '</h3><p>' + escapeHtml(forum[1] || 'Общение и новости сообщества Upacreek RP.') + '</p>' + previews + '</div>' +
+        '<button class="forum-main forum-open" data-category-id="' + escapeHtml(category.id) + '" data-forum-name="' + escapeHtml(forum[0]) + '"><h3>' + escapeHtml(forum[0]) + '</h3><p>' + escapeHtml(forum[1] || 'Общение и новости сообщества Upacreek RP.') + '</p>' + previews + '</button>' +
         '<div class="forum-count"><b>' + matching.length + '</b>тем<br>0 ответов</div>';
+      row.querySelector('.forum-open').onclick = function () { openForumDialog(category.id, forum[0]); };
+      row.querySelectorAll('[data-topic-id]').forEach(function (button) {
+        button.onclick = function (event) { event.stopPropagation(); openTopic(button.dataset.topicId); };
+      });
       section.appendChild(row);
     });
     root.appendChild(section);
   });
   if ($('#statTopics')) $('#statTopics').textContent = total.toLocaleString('ru-RU');
   if ($('#statMembers')) $('#statMembers').textContent = user ? '1+' : '—';
+}
+function openForumDialog(categoryId, forumName) {
+  currentForum = { categoryId: categoryId, forum: forumName };
+  const category = categories.find(function (item) { return item.id === categoryId; });
+  $('#forumEyebrow').textContent = category ? category.title : 'РАЗДЕЛ ФОРУМА';
+  $('#forumTitle').textContent = forumName;
+  const list = $('#forumTopics');
+  const rows = Object.entries(topics).filter(function (entry) { return entry[1].categoryId === categoryId && entry[1].forum === forumName; });
+  list.innerHTML = rows.length ? rows.map(function (entry) {
+    return '<button class="topic-card" data-open-topic="' + escapeHtml(entry[0]) + '"><b>' + escapeHtml(entry[1].title) + '</b><span>' + escapeHtml(entry[1].authorName || 'Игрок') + ' · ' + new Date(entry[1].createdAt || 0).toLocaleDateString('ru-RU') + '</span></button>';
+  }).join('') : '<p class="empty-topics">Пока нет тем. Создай первую!</p>';
+  list.querySelectorAll('[data-open-topic]').forEach(function (button) { button.onclick = function () { openTopic(button.dataset.openTopic); }; });
+  $('#forumDialog').showModal();
+}
+function openTopic(topicId) {
+  const topic = topics[topicId];
+  if (!topic) { toast('Эта тема уже недоступна.'); return; }
+  currentTopicId = topicId;
+  $('#readTopicForum').textContent = topic.forum || 'ФОРУМ';
+  $('#readTopicTitle').textContent = topic.title || 'Тема';
+  $('#readTopicBody').textContent = topic.body || '';
+  renderReplies(topic);
+  if ($('#forumDialog').open) $('#forumDialog').close();
+  $('#readTopicDialog').showModal();
+}
+function renderReplies(topic) {
+  const replies = Object.entries(topic.replies || {}).sort(function (a, b) { return (a[1].createdAt || 0) - (b[1].createdAt || 0); });
+  $('#topicReplies').innerHTML = replies.length ? replies.map(function (entry) {
+    return '<article class="reply"><b>' + escapeHtml(entry[1].authorName || 'Игрок') + '</b><p>' + escapeHtml(entry[1].body || '') + '</p></article>';
+  }).join('') : '<p class="empty-topics">Ответов пока нет.</p>';
+  $('#replyForm').hidden = !user;
+  if (!user) $('#topicReplies').insertAdjacentHTML('beforeend', '<p class="reply-signin">Чтобы ответить, войди через Google.</p>');
 }
 function updateAccount() {
   const area = $('#account');
@@ -111,6 +150,24 @@ function openTopicDialog() {
 }
 $('#newTopicBtn').onclick = openTopicDialog;
 $('#sideJoin').onclick = login;
+$('#forumClose').onclick = function () { $('#forumDialog').close(); };
+$('#forumNewTopic').onclick = function () {
+  $('#forumDialog').close();
+  openTopicDialog();
+  if (currentForum) $('#topicCategory').value = currentForum.categoryId + '|' + currentForum.forum;
+};
+$('#readTopicClose').onclick = function () { $('#readTopicDialog').close(); };
+$('#replyForm').onsubmit = async function (event) {
+  event.preventDefault();
+  if (!db || !user || !currentTopicId) { toast('Войди через Google, чтобы ответить.'); return; }
+  const body = $('#replyBody').value.trim();
+  if (!body) return;
+  try {
+    await push(ref(db, 'topics/' + currentTopicId + '/replies'), { body: body, authorName: user.displayName || user.email, authorUid: user.uid, createdAt: Date.now() });
+    $('#replyBody').value = '';
+    toast('Ответ опубликован.');
+  } catch (error) { toast('Не удалось отправить ответ (' + (error.code || 'ошибка') + ').'); }
+};
 $('#loginBtn').onclick = login;
 $('#topicForm').onsubmit = async function (event) {
   event.preventDefault();
