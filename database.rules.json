@@ -17,6 +17,13 @@
         ".write": "auth != null && (auth.uid === $uid || auth.token.email === 'gmeilkom2@gmail.com' || root.child('adminsByUid').child(auth.uid).val() === true)"
       }
     },
+    "stats": {
+      "memberCount": {
+        ".read": true,
+        ".write": "auth != null && (auth.token.email === 'gmeilkom2@gmail.com' || root.child('adminsByUid').child(auth.uid).val() === true)",
+        ".validate": "newData.isNumber() && newData.val() >= 0"
+      }
+    },
     "categories": {
       ".read": true,
       ".write": "auth != null && (auth.token.email === 'gmeilkom2@gmail.com' || root.child('adminsByUid').child(auth.uid).val() === true)"
