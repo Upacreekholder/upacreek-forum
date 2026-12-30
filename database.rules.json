@@ -19,7 +19,12 @@
     "topics": {
       ".read": true,
       "$topicId": {
-        ".write": "auth != null && (auth.token.email === 'gmeilkom2@gmail.com' || root.child('adminsByUid').child(auth.uid).val() === true || (!data.exists() && newData.child('authorUid').val() === auth.uid))"
+        ".write": "auth != null && (auth.token.email === 'gmeilkom2@gmail.com' || root.child('adminsByUid').child(auth.uid).val() === true || (!data.exists() && newData.child('authorUid').val() === auth.uid))",
+        "replies": {
+          "$replyId": {
+            ".write": "auth != null && (auth.token.email === 'gmeilkom2@gmail.com' || root.child('adminsByUid').child(auth.uid).val() === true || (!data.exists() && newData.child('authorUid').val() === auth.uid))"
+          }
+        }
       }
     }
   }
