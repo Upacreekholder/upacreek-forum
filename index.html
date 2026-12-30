@@ -13,7 +13,7 @@
   <div class="ambient"></div>
   <header class="topbar">
     <a class="brand" href="https://forum.upacreek.space/" aria-label="Upacreek RP — форум"><img src="./public/Upacreek_logo.png" alt="Upacreek" /><span>ROLE PLAY</span></a>
-    <nav><a class="active" href="https://forum.upacreek.space/">Форум</a></nav>
+    <nav><a href="https://upacreek.space/">Главная</a><a class="active" href="https://forum.upacreek.space/">Форум</a></nav>
     <div class="account" id="account"><button class="login" id="loginBtn">Войти / зарегистрироваться <span>↗</span></button></div>
     <button class="mobile-menu" id="menuBtn" aria-label="Меню">☰</button>
   </header>
@@ -25,10 +25,14 @@
   </main>
   <footer><a class="footer-brand" href="https://forum.upacreek.space/">UPACREEK<span>.</span></a><span>© 2026 UPACREEK ROLE PLAY</span><span>СОЗДАНО ДЛЯ СООБЩЕСТВА</span></footer>
   <dialog id="topicDialog"><form method="dialog" class="dialog-card" id="topicForm"><button class="dialog-close" aria-label="Закрыть">×</button><div class="eyebrow">НОВОЕ ОБСУЖДЕНИЕ</div><h2>Создать тему</h2><label>Раздел<select id="topicCategory"></select></label><label>Заголовок<input id="topicTitle" maxlength="100" required placeholder="О чём поговорим?" /></label><label>Сообщение<textarea id="topicBody" rows="5" required placeholder="Расскажи подробнее..."></textarea></label><button class="primary" type="submit">Опубликовать <span>→</span></button></form></dialog>
+  <dialog id="forumDialog"><div class="dialog-card forum-dialog"><button class="dialog-close" id="forumClose">×</button><div class="eyebrow" id="forumEyebrow">РАЗДЕЛ ФОРУМА</div><h2 id="forumTitle">Обсуждения</h2><div id="forumTopics"></div><button class="primary" id="forumNewTopic">＋ Создать тему</button></div></dialog>
+  <dialog id="readTopicDialog"><div class="dialog-card forum-dialog"><button class="dialog-close" id="readTopicClose">×</button><div class="eyebrow" id="readTopicForum"></div><h2 id="readTopicTitle"></h2><p id="readTopicBody" class="topic-body"></p><div class="eyebrow replies-label">ОТВЕТЫ</div><div id="topicReplies"></div><form id="replyForm"><label>Твой ответ<textarea id="replyBody" rows="3" required placeholder="Напиши ответ..."></textarea></label><button class="primary" type="submit">Отправить ответ <span>→</span></button></form></div></dialog>
   <dialog id="adminDialog"><div class="dialog-card admin-dialog"><button class="dialog-close" id="adminClose">×</button><div class="eyebrow">UPACREEK / CONTROL ROOM</div><h2>Панель управления</h2><div class="admin-tabs"><button class="tab active" data-tab="overview">Обзор</button><button class="tab" data-tab="admins">Администраторы</button><button class="tab" data-tab="content">Контент</button></div><div id="adminPanel"></div></div></dialog>
   <div class="toast" id="toast" role="status"></div>
-  <script type="module" src="./app.js?v=6"></script>
+  <script type="module" src="./app.js?v=7"></script>
 </body>
 </html>
+
+
 
 
