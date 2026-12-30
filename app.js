@@ -5,7 +5,6 @@ const INITIAL_ADMIN = 'gmeilkom2@gmail.com';
 const assignableRoles = ['Лидер FIB', 'FIB', 'Лидер EMC', 'EMC', 'Лидер CPD', 'CPD', 'Лидер CSD', 'CSD', 'Специальный Администратор', 'Администратор', 'Главный разработчик', 'Разработчик'];
 const defaults = [
   { id: 'main', title: 'ГЛАВНЫЙ РАЗДЕЛ', icon: '◉', forums: [['Новости и информация', 'Новости Upacreek RP и важные объявления проекта.'], ['Технический раздел', 'Помощь по игре, аккаунтам и найденным проблемам.'], ['Правила проекта', 'Правила сообщества и игровые требования.'], ['Амнистии', 'Обращения по пересмотру блокировок и наказаний.'], ['Предложения по улучшению игры (мода)', 'Идеи игроков по развитию проекта.']] },
-  { id: 'servers', title: 'РАЗДЕЛ ИГРОВЫХ СЕРВЕРОВ', icon: '⌁', forums: [['Сервера Upacreek RP', 'Выбери сервер, чтобы открыть его форум и темы.'], ['Сервера Upacreek Online', 'Обсуждения и новости серверов Upacreek Online.']] },
   { id: 'other', title: 'ПРОЧЕЕ', icon: '✦', forums: [['Игровое комьюнити', 'Общение игроков, творчество и совместные активности.']] }
 ];
 let db = null;
@@ -39,7 +38,7 @@ function sectionCountLabel(value) {
 }
 function mergeCategories(saved) {
   const stored = saved || {};
-  const currentLayout = stored.layoutVersion === 5;
+  const currentLayout = stored.layoutVersion === 6;
   const merged = defaults.map(function (base) {
     const old = stored[base.id] || {};
     return currentLayout ? Object.assign({}, base, old, { forums: Array.isArray(old.forums) ? old.forums : base.forums }) : base;
@@ -559,8 +558,8 @@ function startCloudflare() {
             }, function (error) { console.error('Cloudflare profile count:', error.code); });
             const existing = await get(ref(db, 'categories'));
             const storedCategories = existing.val() || {};
-            if (storedCategories.layoutVersion !== 5) {
-              const seeded = { layoutVersion: 5 };
+            if (storedCategories.layoutVersion !== 6) {
+              const seeded = { layoutVersion: 6 };
               defaults.forEach(function (category) { seeded[category.id] = { title: category.title, icon: category.icon, forums: category.forums, forumSettings: {} }; });
               await set(ref(db, 'categories'), seeded);
             }
